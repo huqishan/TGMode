@@ -18,10 +18,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Update="Features\Station\Views\StationConfigurationView.xaml.cs">
+    <Compile Update="Features\StationConfiguration\Views\StationConfigurationView.xaml.cs">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Update="Features\LuaScript\Views\LuaScriptView.xaml.cs">
+    <Compile Update="Features\LuaScriptConfiguration\Views\LuaScriptView.xaml.cs">
       <SubType>Code</SubType>
     </Compile>
     <Compile Update="Features\Test\Views\TestMaxView.xaml.cs">

@@ -161,6 +161,7 @@ namespace Shared.Infrastructure.PackMethod
                 "LIST" => BuildJsonList(node.Children, context),
                 "ARRAY" => BuildJsonArray(node.Children, context),
                 "JSON" => BuildReferencedJson(node, context),
+                "SOAP" => BuildReferencedJsonSoap(node, context),
                 "STEPMODEL" => BuildStepModels(node, context),
                 "STRING" when node.Children != null && node.Children.Count > 0 =>
                     new JValue(BuildJsonToken(node.Children, context).ToString(JsonFormatting.None)),
@@ -483,6 +484,9 @@ namespace Shared.Infrastructure.PackMethod
                 case "JSON":
                     parent.Add(BuildReferencedSoap(node, context));
                     return;
+                case "SOAP":
+                    parent.Add(BuildReferencedXml(node, context));
+                    return;
                 default:
                     XElement valueElement = BuildSoapValueElement(node, context);
                     if (valueElement != null) parent.Add(valueElement);
@@ -606,6 +610,65 @@ namespace Shared.Infrastructure.PackMethod
                 }
                 JToken json = BuildJsonToken(referencedLayout.Children, context);
                 return new XElement(ResolveSoapNamespace(node, context) + node.MESCode, json.ToString(JsonFormatting.None));
+            }
+            finally
+            {
+                context.ActiveReferencedLayouts.Remove(node.ClientCode);
+            }
+        }
+
+        /// <summary>
+        /// 构建外部 SOAP 布局，并保留原有“作为 JSON 字符串写入当前字段”的配置语义。
+        /// 与 BuildReferencedSoap 方向相反：SOAP 中引用 JSON 布局走 BuildReferencedSoap，
+        /// JSON 中引用 SOAP 布局走本方法，最终以 XML 字符串的形式写入 JSON 字段。
+        /// </summary>
+        private static JToken BuildReferencedJsonSoap(TreeModel node, BuildContext context)
+        {
+            if (!context.ActiveReferencedLayouts.Add(node.ClientCode))
+            {
+                throw new InvalidOperationException($"SOAP 布局存在循环引用：{node.ClientCode}");
+            }
+            try
+            {
+                if (!context.ReferencedLayouts.TryGetValue(node.ClientCode, out TreeModel referencedLayout))
+                {
+                    referencedLayout = JsonHelper.ReadJson<TreeModel>($"{_LayoutFile}\\MESConvertConfig\\{node.ClientCode}.json");
+                    context.ReferencedLayouts.Add(node.ClientCode, referencedLayout);
+                }
+                XElement xml = BuildSoapElement(referencedLayout.Children[0], context);
+                return new JValue(xml.ToString().Replace("\r\n", ""));
+            }
+            finally
+            {
+                context.ActiveReferencedLayouts.Remove(node.ClientCode);
+            }
+        }
+
+        /// <summary>
+        /// 加载引用布局，构建对应 SOAP 文本并包装为 SOAP 子元素。
+        /// 三种引用方向各走一个方法：SOAP 引用 JSON 布局走 BuildReferencedSoap，
+        /// JSON 引用 SOAP 布局走 BuildReferencedJsonSoap，SOAP 引用 SOAP 布局走本方法。
+        /// </summary>
+        private static XElement BuildReferencedXml(TreeModel node, BuildContext context)
+        {
+            if (!context.ActiveReferencedLayouts.Add(node.ClientCode))
+            {
+                throw new InvalidOperationException($"SOAP 引用布局存在循环引用：{node.ClientCode}");
+            }
+            try
+            {
+                if (!context.ReferencedLayouts.TryGetValue(node.ClientCode, out TreeModel referencedLayout))
+                {
+                    referencedLayout = JsonHelper.ReadJson<TreeModel>($"{_LayoutFile}\\MESConvertConfig\\{node.ClientCode}.json");
+                    context.ReferencedLayouts.Add(node.ClientCode, referencedLayout);
+                }
+                XElement xml = BuildSoapElement(referencedLayout.Children[0], context);
+                return new XElement(ResolveSoapNamespace(node, context) + node.MESCode, xml.ToString());
+            }
+            catch (Exception ex)
+            {
+                // 引用布局加载或构建失败时，保留旧版行为：输出一个空的当前元素，不中断整体报文。
+                return new XElement(ResolveSoapNamespace(node, context) + node.MESCode);
             }
             finally
             {

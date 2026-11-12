@@ -1,11 +1,15 @@
-﻿using Shared.Infrastructure.Events;
+using Shared.Infrastructure.Events;
 using Shared.Abstractions.Attributes;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using Module.Business.Features.LuaScriptConfiguration.Services;
+using Module.Business.Features.SchemeConfiguration.Services;
+using Module.Business.Features.StationConfiguration.Services;
 using Module.Business.Services;
+using Module.Business.Services.BusinessOperations;
 
 namespace Module.Business.Business
 {
@@ -41,7 +45,7 @@ namespace Module.Business.Business
         [BusinessOperation("ExecuteWorkStep", "执行业务")]
         public static Task ExecuteWorkStep([BusinessParam("业务名称")] string workStepName)
         {
-            return SchemeExecutionService.ExecuteWorkStepByNameAsync(workStepName);
+            return BusinessExecutionService.ExecuteNestedAsync(workStepName);
         }
 
         /// <summary>

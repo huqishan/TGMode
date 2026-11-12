@@ -1,8 +1,12 @@
-﻿using ControlLibrary;
+using ControlLibrary;
 using ControlLibrary.Controls.TestDataTable.Models;
 using ControlLibrary.Models.EventsModels.Test;
 using ControlLibrary.Models.MediatorModels.Business;
+using Module.Business.Features.LuaScriptConfiguration.Services;
+using Module.Business.Features.SchemeConfiguration.Services;
+using Module.Business.Features.StationConfiguration.Services;
 using Module.Business.Services;
+using Module.Business.Services.BusinessOperations;
 using Shared.Infrastructure.Events;
 using Shared.Infrastructure.Mediator;
 using System;
@@ -408,7 +412,7 @@ public sealed class TestMaxViewModel : ViewModelProperties, IDisposable
         StartTest("单步测试", targetWorkStep);
         try
         {
-            SchemeExecutionResult result = await SchemeExecutionService.ExecuteWorkStepAsync(
+            ExecutionResult result = await SchemeExecutionService.ExecuteWorkStepAsync(
                 StationName,
                 profile.SchemeId,
                 selectedOption.Id);

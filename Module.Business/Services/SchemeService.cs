@@ -1,5 +1,6 @@
 using ControlLibrary;
 using ControlLibrary.Models.EventsModels.TestBusiness;
+using Module.Business.Services.BusinessOperations;
 using Shared.Infrastructure.Events;
 using Shared.Infrastructure.Mediator;
 
@@ -13,7 +14,7 @@ public class SchemeService : ModuleService
     {
         _EventAggregator = eventAggregator;
         SchemeExecutionService.ConfigureEventAggregator(eventAggregator);
-        SchemeExecutionService.ConfigureMediator(mediator);
+        BusinessExecutionService.ConfigureMediator(mediator);
         _EventAggregator.GetEvent<ShemeExecutionMessage>().Subscribe(ShemeExecutionHandle);
     }
 

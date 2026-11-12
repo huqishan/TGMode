@@ -1,4 +1,4 @@
-﻿using ControlLibrary;
+using ControlLibrary;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 
@@ -31,9 +31,9 @@ public static class NavigationCatalog
                 new ObservableCollection<ControlInfoDataItem>
                 {
                     new("业务配置", IconFactory.Workflow, "Module.Business.Features.BusinessConfiguration.Views.BusinessConfigurationView, Module.Business", null),
-                    new("方案配置", IconFactory.FileCog, "Module.Business.Features.Scheme.Views.SchemeConfigurationView, Module.Business", null),
-                    new("工位配置", IconFactory.Cpu, "Module.Business.Features.Station.Views.StationConfigurationView, Module.Business", null),
-                    new("脚本管理", IconFactory.Workflow, "Module.Business.Features.LuaScript.Views.LuaScriptView, Module.Business", null),
+                    new("方案配置", IconFactory.FileCog, "Module.Business.Features.SchemeConfiguration.Views.SchemeConfigurationView, Module.Business", null),
+                    new("工位配置", IconFactory.Cpu, "Module.Business.Features.StationConfiguration.Views.StationConfigurationView, Module.Business", null),
+                    new("脚本管理", IconFactory.Workflow, "Module.Business.Features.LuaScriptConfiguration.Views.LuaScriptView, Module.Business", null),
                 },
                 description: "业务"),
             new("数据管理", IconFactory.Cpu, null,

@@ -373,7 +373,7 @@ public sealed class DataStructureLayout : ViewModelProperties
     #region 绑定属性
 
     [JsonIgnore]
-    public IReadOnlyList<string> DataTypes => new List<string> { "String", "Bool", "Int", "Double", "DateTime", "Array", "List", "Model", "StepModel","NULL", "XMLNamespace", "XMLPROPERTY", "JSON" };
+    public IReadOnlyList<string> DataTypes => new List<string> { "String", "Bool", "Int", "Double", "DateTime", "Array", "List", "Model", "StepModel","NULL", "XMLNamespace", "XMLPROPERTY", "JSON","SOAP" };
 
     [JsonIgnore]
     public bool IsSelected

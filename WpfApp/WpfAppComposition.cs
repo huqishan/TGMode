@@ -1,5 +1,8 @@
 using Autofac;
 using ControlLibrary;
+using Module.Business.Features.LuaScriptConfiguration.Services;
+using Module.Business.Features.SchemeConfiguration.Services;
+using Module.Business.Features.StationConfiguration.Services;
 using Module.Business.Services;
 using Module.Business.Services.BusinessOperations;
 using Module.Communication.Services;
@@ -68,7 +71,7 @@ internal static class WpfAppComposition
         Assembly[] assemblies =
         [
             typeof(App).Assembly,
-            typeof(Module.Business.Features.Scheme.Views.SchemeConfigurationView).Assembly,
+            typeof(Module.Business.Features.SchemeConfiguration.Views.SchemeConfigurationView).Assembly,
             typeof(Module.Communication.Features.DeviceCommunicationConfig.Views.DeviceCommunicationConfigView).Assembly,
             typeof(Module.MES.Features.ApiConfig.Views.ApiConfigView).Assembly,
             typeof(Module.Business.Test.Views.TestView).Assembly,

@@ -233,7 +233,6 @@ public sealed class ApiConfigViewModel : ViewModelProperties
         MethodTypes.Add(new ApiOptionItem("WEBAPI", "WebApi", "通过 HTTP 接口调用 MES。"));
         MethodTypes.Add(new ApiOptionItem("WEBSERVICE", "WebService", "通过 SOAP/XML 调用 MES。"));
         MethodTypes.Add(new ApiOptionItem("FTP", "FTP", "通过 FTP 上传或下载文件。"));
-        MethodTypes.Add(new ApiOptionItem("P-INVOKE", "P-Invoke", "保留扩展调用入口。"));
 
         WebApiMethods.Add(new ApiOptionItem("POST", "POST"));
         WebApiMethods.Add(new ApiOptionItem("GET", "GET"));
