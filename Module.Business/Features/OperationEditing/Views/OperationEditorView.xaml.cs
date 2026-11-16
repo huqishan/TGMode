@@ -202,6 +202,13 @@ public partial class OperationEditorView : UserControl
         ViewModel.EditingOperation.Summary = operation.Summary;
         ViewModel.EditingOperation.ReturnValue = operation.ReturnValue;
         ViewModel.EditingOperation.IsEditParameter = true;
+        if (ViewModel.IsBusinessOperationSelected)
+        {
+            // 业务模式的输入/返回参数由镜像联动按业务配置自动重建（PCommandName 变化时已触发），
+            // 方法模板不含业务数据，跳过手动同步，避免把刚重建的镜像覆盖为空。
+            return;
+        }
+
         ViewModel.EditingOperation.Parameters.Clear();
 
         foreach (InputParameter parameter in operation.Parameters.OrderBy(parameter => parameter.Num))

@@ -1,4 +1,5 @@
 using Shared.Abstractions.Attributes;
+using Shared.Infrastructure.Logging;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -158,6 +159,21 @@ public static class BusinessOperationCatalog
                     BusinessOperationAttribute? operationAttribute = method.GetCustomAttribute<BusinessOperationAttribute>();
                     if (operationAttribute is null)
                     {
+                        continue;
+                    }
+
+                    // 业务方法约定：实例方法且返回 bool 表示执行结果；违规方法记警告日志并跳过注册。
+                    if (method.IsStatic)
+                    {
+                        Log.Info("BusinessOperationCatalog", "业务扫描",
+                            $"业务方法 {type.FullName}.{method.Name} 为静态方法，不符合实例方法约定，已跳过注册。");
+                        continue;
+                    }
+
+                    if (method.ReturnType != typeof(bool))
+                    {
+                        Log.Info("BusinessOperationCatalog", "业务扫描",
+                            $"业务方法 {type.FullName}.{method.Name} 返回类型 {method.ReturnType.Name} 不符合 bool 约定，已跳过注册。");
                         continue;
                     }
 

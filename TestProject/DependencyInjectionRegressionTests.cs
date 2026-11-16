@@ -161,12 +161,12 @@ public sealed class DependencyInjectionRegressionTests
             "test-scheme",
             "测试方案",
             [
-                new BusinessSchemeWorkStepInfo("first-step", 1, "首个业务", "首个业务", 1),
-                new BusinessSchemeWorkStepInfo("selected-step", 2, "测试业务", "测试业务", 1)
+                new BusinessSchemeStepInfo("first-step", 1, "首个业务", "首个业务", 1),
+                new BusinessSchemeStepInfo("selected-step", 2, "测试业务", "测试业务", 1)
             ]));
-        TestDataDisplayItem selectedStep = viewModel.WorkSteps.Last();
+        TestDataDisplayItem selectedStep = viewModel.BusinessSteps.Last();
 
-        viewModel.SelectedWorkStep = selectedStep;
+        viewModel.SelectedBusinessStep = selectedStep;
         Assert.That(viewModel.SingleStepTestCommand.CanExecute(null), Is.True);
         viewModel.SingleStepTestCommand.Execute(null);
         Assert.That(viewModel.IsBusy, Is.True);
@@ -178,9 +178,9 @@ public sealed class DependencyInjectionRegressionTests
         Assert.Multiple(() =>
         {
             Assert.That(executionCompleted, Is.True);
-            Assert.That(viewModel.CurrentWorkStepName, Is.EqualTo(selectedStep.WorkStep));
-            Assert.That(viewModel.SelectedWorkStep, Is.SameAs(selectedStep));
-            Assert.That(viewModel.RunningLogs.First(), Does.Contain(selectedStep.WorkStep));
+            Assert.That(viewModel.CurrentBusinessStepName, Is.EqualTo(selectedStep.BusinessName));
+            Assert.That(viewModel.SelectedBusinessStep, Is.SameAs(selectedStep));
+            Assert.That(viewModel.RunningLogs.First(), Does.Contain(selectedStep.BusinessName));
             Assert.That(viewModel.IsBusy, Is.False);
         });
     }

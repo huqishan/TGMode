@@ -16,7 +16,7 @@ public sealed class SchemeConditionEditorViewModel : ViewModelProperties
 {
     #region 私有字段
 
-    private readonly List<SchemeConditionWorkStepGroup> _allGroups = new();
+    private readonly List<SchemeConditionBusinessGroup> _allGroups = new();
     private SchemeProfile? _editingScheme;
     private bool _isOpen;
     private string _searchText = string.Empty;
@@ -38,7 +38,7 @@ public sealed class SchemeConditionEditorViewModel : ViewModelProperties
     }
 
     /// <summary>当前筛选后显示的业务分组。</summary>
-    public ObservableCollection<SchemeConditionWorkStepGroup> Groups { get; } = new();
+    public ObservableCollection<SchemeConditionBusinessGroup> Groups { get; } = new();
 
     /// <summary>参数类型固定筛选集合。</summary>
     public ObservableCollection<string> ParameterFilters { get; }
@@ -72,7 +72,7 @@ public sealed class SchemeConditionEditorViewModel : ViewModelProperties
 
     public string Title => _editingScheme is null ? "判断条件配置" : $"判断条件配置 · {_editingScheme.SchemeName}";
 
-    public int WorkStepCount => _allGroups.Count;
+    public int BusinessStepCount => _allGroups.Count;
 
     public int InputParameterCount => _allGroups.Sum(group => group.Items.Count(item => item.IsInputParameter));
 
@@ -94,32 +94,32 @@ public sealed class SchemeConditionEditorViewModel : ViewModelProperties
     /// <summary>
     /// 打开编辑器并从方案业务实例生成连续分组参数行。
     /// </summary>
-    public async Task OpenAsync(SchemeProfile scheme, IReadOnlyCollection<BusinessProfile> configuredWorkSteps)
+    public async Task OpenAsync(SchemeProfile scheme, IReadOnlyCollection<BusinessProfile> businessProfiles)
     {
         ArgumentNullException.ThrowIfNull(scheme);
-        ArgumentNullException.ThrowIfNull(configuredWorkSteps);
+        ArgumentNullException.ThrowIfNull(businessProfiles);
 
         // 先把每个方案业务与最新内置业务参数对齐：同名参数保留方案已编辑值，新参数按配置默认值补入，
         // 已从内置业务删除的遗留参数继续保留但标记为停用，因此不会进入判断条件配置界面。
-        foreach (SchemeWorkStepItem workStep in scheme.Steps)
+        foreach (SchemeBusinessStepItem businessStep in scheme.Steps)
         {
-            BusinessProfile? configuredWorkStep = configuredWorkSteps.FirstOrDefault(item => string.Equals(
+            BusinessProfile? businessProfile = businessProfiles.FirstOrDefault(item => string.Equals(
                 item.Name,
-                workStep.StepType,
+                businessStep.BusinessName,
                 StringComparison.OrdinalIgnoreCase));
-            if (configuredWorkStep is null)
+            if (businessProfile is null)
             {
-                foreach (SchemeWorkStepParameterItem parameter in workStep.InputParameters) parameter.IsUsed = false;
-                foreach (SchemeWorkStepParameterItem parameter in workStep.ReturnParameters) parameter.IsUsed = false;
+                foreach (SchemeBusinessStepParameterItem parameter in businessStep.InputParameters) parameter.IsUsed = false;
+                foreach (SchemeBusinessStepParameterItem parameter in businessStep.ReturnParameters) parameter.IsUsed = false;
                 continue;
             }
 
-            List<SchemeWorkStepParameterItem> latestInputs = configuredWorkStep.Operations
+            List<SchemeBusinessStepParameterItem> latestInputs = businessProfile.Operations
                 .OrderBy(operation => operation.Num)
                 .SelectMany(operation => operation.Parameters.OrderBy(parameter => parameter.Num))
                 .Where(parameter => string.Equals(parameter.ParameterType?.Trim(), "业务值", StringComparison.Ordinal))
                 .DistinctBy(parameter => parameter.Value?.Trim() ?? string.Empty, StringComparer.OrdinalIgnoreCase)
-                .Select(parameter => new SchemeWorkStepParameterItem
+                .Select(parameter => new SchemeBusinessStepParameterItem
                 {
                     Name = parameter.Value,
                     Value = parameter.ParameterName,
@@ -129,13 +129,13 @@ public sealed class SchemeConditionEditorViewModel : ViewModelProperties
             HashSet<string> latestInputNames = new(
                 latestInputs.Select(parameter => parameter.Name?.Trim() ?? string.Empty),
                 StringComparer.OrdinalIgnoreCase);
-            foreach (SchemeWorkStepParameterItem latestParameter in latestInputs)
+            foreach (SchemeBusinessStepParameterItem latestParameter in latestInputs)
             {
-                SchemeWorkStepParameterItem? savedParameter = workStep.InputParameters.FirstOrDefault(parameter =>
+                SchemeBusinessStepParameterItem? savedParameter = businessStep.InputParameters.FirstOrDefault(parameter =>
                     string.Equals(parameter.Name?.Trim(), latestParameter.Name?.Trim(), StringComparison.OrdinalIgnoreCase));
                 if (savedParameter is null)
                 {
-                    workStep.InputParameters.Add(latestParameter);
+                    businessStep.InputParameters.Add(latestParameter);
                 }
                 else
                 {
@@ -143,18 +143,18 @@ public sealed class SchemeConditionEditorViewModel : ViewModelProperties
                 }
             }
 
-            foreach (SchemeWorkStepParameterItem parameter in workStep.InputParameters.Where(parameter =>
+            foreach (SchemeBusinessStepParameterItem parameter in businessStep.InputParameters.Where(parameter =>
                          !latestInputNames.Contains(parameter.Name?.Trim() ?? string.Empty)))
             {
                 parameter.IsUsed = false;
             }
 
-            List<SchemeWorkStepParameterItem> latestReturns = configuredWorkStep.Operations
+            List<SchemeBusinessStepParameterItem> latestReturns = businessProfile.Operations
                 .OrderBy(operation => operation.Num)
                 .SelectMany(operation => operation.ReturnValues
                     .Where(returnValue => returnValue.IsShowView)
                     .OrderBy(returnValue => returnValue.Num)
-                    .Select(returnValue => new SchemeWorkStepParameterItem
+                    .Select(returnValue => new SchemeBusinessStepParameterItem
                     {
                         Name = string.IsNullOrWhiteSpace(operation.ReturnValue)
                             ? returnValue.ReturnParameterName
@@ -170,13 +170,13 @@ public sealed class SchemeConditionEditorViewModel : ViewModelProperties
             HashSet<string> latestReturnNames = new(
                 latestReturns.Select(parameter => parameter.Value?.Trim() ?? string.Empty),
                 StringComparer.OrdinalIgnoreCase);
-            foreach (SchemeWorkStepParameterItem latestParameter in latestReturns)
+            foreach (SchemeBusinessStepParameterItem latestParameter in latestReturns)
             {
-                SchemeWorkStepParameterItem? savedParameter = workStep.ReturnParameters.FirstOrDefault(parameter =>
+                SchemeBusinessStepParameterItem? savedParameter = businessStep.ReturnParameters.FirstOrDefault(parameter =>
                     string.Equals(parameter.Value?.Trim(), latestParameter.Value?.Trim(), StringComparison.OrdinalIgnoreCase));
                 if (savedParameter is null)
                 {
-                    workStep.ReturnParameters.Add(latestParameter);
+                    businessStep.ReturnParameters.Add(latestParameter);
                 }
                 else
                 {
@@ -184,26 +184,26 @@ public sealed class SchemeConditionEditorViewModel : ViewModelProperties
                 }
             }
 
-            foreach (SchemeWorkStepParameterItem parameter in workStep.ReturnParameters.Where(parameter =>
+            foreach (SchemeBusinessStepParameterItem parameter in businessStep.ReturnParameters.Where(parameter =>
                          !latestReturnNames.Contains(parameter.Value?.Trim() ?? string.Empty)))
             {
                 parameter.IsUsed = false;
             }
         }
 
-        List<SchemeConditionWorkStepGroup> preparedGroups = await Task.Run(() =>
+        List<SchemeConditionBusinessGroup> preparedGroups = await Task.Run(() =>
         {
             // 数据匹配与行模型创建放到后台线程，主线程只负责最终集合绑定和弹框首帧布局。
-            List<SchemeConditionWorkStepGroup> groups = new();
-            foreach (SchemeWorkStepItem workStep in scheme.Steps.OrderBy(item => item.Num))
+            List<SchemeConditionBusinessGroup> groups = new();
+            foreach (SchemeBusinessStepItem businessStep in scheme.Steps.OrderBy(item => item.Num))
             {
-                BusinessProfile? configuredWorkStep = configuredWorkSteps.FirstOrDefault(item => string.Equals(
+                BusinessProfile? businessProfile = businessProfiles.FirstOrDefault(item => string.Equals(
                     item.Name,
-                    workStep.StepType,
+                    businessStep.BusinessName,
                     StringComparison.OrdinalIgnoreCase));
-                IReadOnlyList<WorkStepOperation> operations = configuredWorkStep is null
+                IReadOnlyList<WorkStepOperation> operations = businessProfile is null
                     ? Array.Empty<WorkStepOperation>()
-                    : configuredWorkStep.Operations;
+                    : businessProfile.Operations;
                 List<InputParameter> configuredInputs = operations
                     .OrderBy(operation => operation.Num)
                     .SelectMany(operation => operation.Parameters.OrderBy(parameter => parameter.Num))
@@ -214,7 +214,7 @@ public sealed class SchemeConditionEditorViewModel : ViewModelProperties
                 foreach (InputParameter configuredInput in configuredInputs)
                 {
                     string parameterName = configuredInput.Value?.Trim() ?? string.Empty;
-                    SchemeWorkStepParameterItem? savedParameter = workStep.InputParameters.FirstOrDefault(parameter =>
+                    SchemeBusinessStepParameterItem? savedParameter = businessStep.InputParameters.FirstOrDefault(parameter =>
                         string.Equals(parameter.Name?.Trim(), parameterName, StringComparison.OrdinalIgnoreCase));
                     if (savedParameter?.IsUsed == true)
                     {
@@ -236,7 +236,7 @@ public sealed class SchemeConditionEditorViewModel : ViewModelProperties
 
                 foreach (string fullName in configuredReturns)
                 {
-                    SchemeWorkStepParameterItem? savedParameter = workStep.ReturnParameters.FirstOrDefault(parameter =>
+                    SchemeBusinessStepParameterItem? savedParameter = businessStep.ReturnParameters.FirstOrDefault(parameter =>
                         string.Equals(parameter.Value?.Trim(), fullName.Trim(), StringComparison.OrdinalIgnoreCase));
                     if (savedParameter?.IsUsed == true)
                     {
@@ -244,7 +244,7 @@ public sealed class SchemeConditionEditorViewModel : ViewModelProperties
                     }
                 }
 
-                groups.Add(new SchemeConditionWorkStepGroup(workStep, rows));
+                groups.Add(new SchemeConditionBusinessGroup(businessStep, rows));
             }
 
             return groups;
@@ -260,7 +260,7 @@ public sealed class SchemeConditionEditorViewModel : ViewModelProperties
         OnPropertyChanged(nameof(SelectedParameterFilter));
         RefreshGroups();
         OnPropertyChanged(nameof(Title));
-        OnPropertyChanged(nameof(WorkStepCount));
+        OnPropertyChanged(nameof(BusinessStepCount));
         OnPropertyChanged(nameof(InputParameterCount));
         OnPropertyChanged(nameof(ReturnParameterCount));
         IsOpen = true;
@@ -273,11 +273,11 @@ public sealed class SchemeConditionEditorViewModel : ViewModelProperties
     {
         if (_editingScheme is null) return;
 
-        foreach (SchemeConditionWorkStepGroup group in _allGroups)
+        foreach (SchemeConditionBusinessGroup group in _allGroups)
         {
             foreach (SchemeConditionEditorItem item in group.Items)
             {
-                SchemeWorkStepParameterItem? target = item.IsInputParameter
+                SchemeBusinessStepParameterItem? target = item.IsInputParameter
                     ? group.Source.InputParameters.FirstOrDefault(parameter => string.Equals(
                         parameter.Name?.Trim(),
                         item.ParameterName.Trim(),
@@ -328,16 +328,16 @@ public sealed class SchemeConditionEditorViewModel : ViewModelProperties
     {
         Groups.Clear();
         string keyword = SearchText.Trim();
-        foreach (SchemeConditionWorkStepGroup group in _allGroups)
+        foreach (SchemeConditionBusinessGroup group in _allGroups)
         {
             List<SchemeConditionEditorItem> visibleRows = group.Items.Where(item =>
                     (SelectedParameterFilter == "全部参数" || item.ParameterType == SelectedParameterFilter) &&
                     (string.IsNullOrWhiteSpace(keyword) ||
-                     group.WorkStepName.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
+                     group.DisplayTitle.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
                      item.ParameterName.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
                      item.EditableValue.Contains(keyword, StringComparison.OrdinalIgnoreCase)))
                 .ToList();
-            if (visibleRows.Count > 0) Groups.Add(new SchemeConditionWorkStepGroup(group.Source, visibleRows));
+            if (visibleRows.Count > 0) Groups.Add(new SchemeConditionBusinessGroup(group.Source, visibleRows));
         }
     }
 

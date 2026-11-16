@@ -1,10 +1,12 @@
 using ControlLibrary.Models.MediatorModels.Communication;
-using Module.Business.Features.LuaScriptConfiguration.Models;
-using Module.Business.Features.SchemeConfiguration.Models;
-using Module.Business.Features.StationConfiguration.Models;
-using Module.Business.Features.OperationEditing.ViewModels.PresentationModels;
 using Module.Business.Features.BusinessConfiguration.Services;
 using Module.Business.Features.BusinessConfiguration.ViewModels.PresentationModels;
+using Module.Business.Features.LuaScriptConfiguration.Models;
+using Module.Business.Features.OperationEditing.ViewModels.PresentationModels;
+using Module.Business.Features.SchemeConfiguration.Models;
+using Module.Business.Features.StationConfiguration.Models;
+using Newtonsoft.Json.Linq;
+using Shared.Infrastructure.Events;
 using Shared.Infrastructure.Lua;
 using Shared.Infrastructure.Mediator;
 using Shared.Models.Communication;
@@ -22,7 +24,8 @@ namespace Module.Business.Services.BusinessOperations;
 /// <summary>
 /// 业务执行器：每次执行为独立实例，对外只有唯一开口（业务名称、业务参数、可选的执行步骤列表）。
 /// 步骤列表为空时按业务名称加载业务配置中的步骤；不为空时直接执行传入的步骤（流程图节点、单步测试）。
-/// 执行状态通过实例事件通知调用方，调用方负责初始化事件订阅。
+/// 执行状态通过实例事件通知调用方，调用方负责初始化事件订阅；入参与返回值统一由执行上下文承载。
+/// 嵌套业务（操作对象“业务”）在步骤层特判拦截，直接以业务名展开执行。
 /// </summary>
 public sealed class BusinessExecutionService
 {
@@ -39,11 +42,11 @@ public sealed class BusinessExecutionService
     private static readonly ConcurrentDictionary<string, byte> ActiveBusinessExecutions =
         new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>当前异步执行链正在执行的业务执行器，供嵌套业务回调获取外层上下文。</summary>
-    private static readonly AsyncLocal<ExecutionContextFrame?> CurrentFrame = new();
-
     /// <summary>用于向通信模块发送请求的中介器，由组合根在启动时配置。</summary>
     private static IMediator? _mediator;
+
+    /// <summary>用于推送视图数据的消息通道，由组合根在启动时配置。</summary>
+    private static IEventAggregator? _eventAggregator;
 
     /// <summary>配置业务执行所使用的设备通信中介器。</summary>
     public static void ConfigureMediator(IMediator mediator)
@@ -51,15 +54,18 @@ public sealed class BusinessExecutionService
         _mediator = mediator ?? throw new ArgumentNullException(nameof(mediator));
     }
 
+    /// <summary>配置业务执行推送视图数据所使用的事件聚合器。</summary>
+    public static void ConfigureEventAggregator(IEventAggregator eventAggregator)
+    {
+        _eventAggregator = eventAggregator ?? throw new ArgumentNullException(nameof(eventAggregator));
+    }
+
     #endregion
 
     #region 实例状态
 
-    /// <summary>编排方提供的暂停、取消闸门；独立执行为空。</summary>
-    private readonly ExecutionGate? _gate;
-
-    /// <summary>本次执行的返回值字典；由编排方传入时跨调用共享（流程图跨节点），否则本次执行自建。</summary>
-    private readonly Dictionary<string, string> _returnValues;
+    /// <summary>编排方提供的暂停、取消上下文；独立执行为空。</summary>
+    private BusinessExecutionContext? _Context;
 
     /// <summary>步骤开始执行事件。</summary>
     public event EventHandler<BusinessStepExecutionEventArgs>? StepExecuting;
@@ -67,21 +73,12 @@ public sealed class BusinessExecutionService
     /// <summary>步骤执行完成事件。</summary>
     public event EventHandler<BusinessStepExecutionEventArgs>? StepExecuted;
 
-    /// <summary>创建独立业务执行实例（无暂停闸门）。</summary>
-    public BusinessExecutionService()
-        : this(null, null)
-    {
-    }
-
     /// <summary>创建业务执行实例。</summary>
-    /// <param name="gate">编排方提供的暂停与取消闸门；为空表示独立执行。</param>
-    /// <param name="returnValues">跨步骤共享的返回值字典，为空时新建。</param>
-    internal BusinessExecutionService(
-        ExecutionGate? gate,
-        Dictionary<string, string>? returnValues = null)
+    /// <param name="context">编排方提供的暂停与取消上下文；为空表示独立执行。</param>
+    internal BusinessExecutionService(BusinessExecutionContext? context)
     {
-        _gate = gate;
-        _returnValues = returnValues ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        // 独立执行不支持外部停止，上下文持有永不取消的令牌。
+        _Context = context ?? new BusinessExecutionContext();
     }
 
     #endregion
@@ -104,23 +101,16 @@ public sealed class BusinessExecutionService
         string normalizedBusinessName = StationExecutionHost.NormalizeRequiredText(businessName);
         if (string.IsNullOrWhiteSpace(normalizedBusinessName))
         {
-            return ExecutionResult.CreateFailure("业务名称不能为空。");
+            return ExecutionResult.Failure("业务名称不能为空。");
         }
 
-        bool isStandalone = _gate is null;
-        if (isStandalone && !ActiveBusinessExecutions.TryAdd(normalizedBusinessName, 0))
+        if (!ActiveBusinessExecutions.TryAdd(normalizedBusinessName, 0))
         {
-            return ExecutionResult.CreateFailure($"业务 {normalizedBusinessName} 已在执行中。", normalizedBusinessName);
+            return ExecutionResult.Failure($"业务 {normalizedBusinessName} 已在执行中。");
         }
-        // 独立执行不支持外部停止，闸门持有永不取消的令牌。
-        ExecutionGate gate = _gate ?? new ExecutionGate(CancellationToken.None);
-        IReadOnlyDictionary<string, string> inputParameters = ToParameterMap(parameters);
-        ExecutionContextFrame? previousFrame = CurrentFrame.Value;
-        CurrentFrame.Value = new ExecutionContextFrame(
-            this,
-            gate,
-            inputParameters,
-            Array.Empty<string>());
+
+        // 入参写入上下文：独立执行即本次调用参数，编排执行为本次业务数据集合。
+        _Context.ResetDatas(ToParameterMap(parameters));
         try
         {
             IReadOnlyList<WorkStepOperation>? operations = steps;
@@ -129,109 +119,32 @@ public sealed class BusinessExecutionService
                 operations = await ResolveOperationsAsync(normalizedBusinessName).ConfigureAwait(false);
                 if (operations is null)
                 {
-                    return ExecutionResult.CreateFailure($"未找到业务：{normalizedBusinessName}。", normalizedBusinessName);
+                    return ExecutionResult.Failure($"未找到业务：{normalizedBusinessName}。");
                 }
             }
 
             if (operations.Count == 0)
             {
-                return ExecutionResult.CreateFailure(
-                    $"业务“{normalizedBusinessName}”没有可执行操作。",
-                    normalizedBusinessName);
+                return ExecutionResult.Failure($"业务“{normalizedBusinessName}”没有可执行操作。");
             }
 
             return await ExecuteOperationsAsync(
                     normalizedBusinessName,
-                    operations,
-                    inputParameters,
-                    gate,
-                    _returnValues)
+                    operations)
                 .ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (!isStandalone)
-        {
-            throw;
         }
         catch (OperationCanceledException)
         {
-            return ExecutionResult.CreateCanceled(
-                $"业务 {normalizedBusinessName} 执行已取消。",
-                normalizedBusinessName);
+            return ExecutionResult.Canceled($"业务 {normalizedBusinessName} 执行已取消。");
         }
         catch (Exception ex)
         {
-            return ExecutionResult.CreateFailure(
-                $"业务 {normalizedBusinessName} 执行失败：{ex.Message}",
-                normalizedBusinessName);
+            return ExecutionResult.Failure($"业务 {normalizedBusinessName} 执行失败：{ex.Message}");
         }
         finally
         {
-            CurrentFrame.Value = previousFrame;
-            if (isStandalone)
-            {
-                ActiveBusinessExecutions.TryRemove(normalizedBusinessName, out _);
-            }
-        }
-    }
-
-    #endregion
-
-    #region 嵌套业务执行
-
-    /// <summary>按业务名称执行嵌套业务，复用当前执行链的上下文；仅限受控执行过程中调用。</summary>
-    internal static Task ExecuteNestedAsync(string businessName)
-    {
-        ExecutionContextFrame frame = CurrentFrame.Value
-            ?? throw new InvalidOperationException("只能在受控的方案或流程图执行过程中调用此业务操作。");
-
-        return frame.Executor.ExecuteNestedCoreAsync(businessName, frame);
-    }
-
-    /// <summary>在当前执行链中执行嵌套业务，共享入参和闸门，使用独立的返回值作用域。</summary>
-    private async Task ExecuteNestedCoreAsync(string businessName, ExecutionContextFrame frame)
-    {
-        string normalizedBusinessName = StationExecutionHost.NormalizeRequiredText(businessName);
-        if (string.IsNullOrWhiteSpace(normalizedBusinessName))
-        {
-            throw new ArgumentException("业务名称不能为空。", nameof(businessName));
-        }
-
-        if (frame.ActiveNames.Contains(normalizedBusinessName, StringComparer.OrdinalIgnoreCase))
-        {
-            throw new InvalidOperationException($"检测到业务递归调用：{normalizedBusinessName}。");
-        }
-
-        IReadOnlyList<WorkStepOperation>? operations = await ResolveOperationsAsync(normalizedBusinessName)
-            .ConfigureAwait(false);
-        if (operations is null)
-        {
-            throw new InvalidOperationException($"未找到业务：{normalizedBusinessName}。");
-        }
-
-        if (operations.Count == 0)
-        {
-            throw new InvalidOperationException($"业务“{normalizedBusinessName}”没有可执行操作。");
-        }
-
-        ExecutionContextFrame? previousFrame = CurrentFrame.Value;
-        CurrentFrame.Value = frame.WithActiveName(normalizedBusinessName);
-        try
-        {
-            ExecutionResult result = await ExecuteOperationsAsync(
-                    normalizedBusinessName,
-                    operations,
-                    frame.InputParameters,
-                    frame.Gate,
-                    new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase))
-                .ConfigureAwait(false);
-            if (!result.IsSuccess)
-            {
-                throw new InvalidOperationException($"业务“{normalizedBusinessName}”执行失败：{result.Message}");
-            }
-        }
-        finally
-        {
-            CurrentFrame.Value = previousFrame;
+            ActiveBusinessExecutions.TryRemove(normalizedBusinessName, out _);
+            _Context.Dispose();
         }
     }
 
@@ -239,22 +152,60 @@ public sealed class BusinessExecutionService
 
     #region 操作执行
 
-    /// <summary>按顺序执行步骤列表，步骤失败立即返回失败结果。</summary>
+    /// <summary>
+    /// 按顺序执行步骤列表。启用条件执行的步骤先求值，条件不满足时跳过；
+    /// 步骤 NG 且配置了 NG 跳转时改写执行游标转到目标步骤，找不到目标按失败终止。
+    /// </summary>
     private async Task<ExecutionResult> ExecuteOperationsAsync(
         string businessName,
-        IReadOnlyList<WorkStepOperation> operations,
-        IReadOnlyDictionary<string, string> inputParameters,
-        ExecutionGate gate,
-        Dictionary<string, string> returnValues)
+        IReadOnlyList<WorkStepOperation> operations)
     {
-        object? lastResult = null;
         for (int index = 0; index < operations.Count; index++)
         {
-            await gate.WaitIfPausedAsync().ConfigureAwait(false);
-            gate.ThrowIfCancellationRequested();
+            await _Context.WaitIfPausedAsync().ConfigureAwait(false);
+            _Context.ThrowIfCancellationRequested();
 
             WorkStepOperation operation = operations[index];
             int stepNumber = index + 1;
+            ConditionExecution condition = operation.ConditionExecution ?? new ConditionExecution();
+
+            // 条件执行：启用时先求值，条件不满足跳过本步骤（不触发执行事件）。
+            if (condition.IsEnabled)
+            {
+                string leftValue = _Context.GetValue(condition.LeftParameterType, condition.LeftValue);
+                string rightValue = _Context.GetValue(condition.RightParameterType, condition.RightValue);
+                if (!TryEvaluateCondition(condition.RelationOperator, leftValue, rightValue, out bool conditionMet))
+                {
+                    string invalidMessage = $"Step {stepNumber} failed: 条件执行关系符“{condition.RelationOperator}”无效。";
+                    _Context.AddLog(invalidMessage);
+                    return ExecutionResult.Failure(invalidMessage);
+                }
+
+                if (!conditionMet)
+                {
+                    if (condition.IsNgJumpEnabled)
+                    {
+                        if (TryFindOperationIndexById(operations, condition.NgJumpStepId, out int jumpIndex))
+                        {
+                            _Context.AddLog($"Step【{stepNumber}】，判断NG 跳转到步骤 {jumpIndex + 1}。");
+                            index = jumpIndex - 1;
+                            continue;
+                        }
+
+                        // NG 跳转目标不存在时按失败处理，不再沿原失败路径继续。
+                        string missingTargetMessage = $"Step【{stepNumber}】，判断NG 跳转目标“{condition.NgJumpStepId}”不存在。";
+                        _Context.AddLog(missingTargetMessage);
+                        return ExecutionResult.Failure(missingTargetMessage);
+                    }
+                    else
+                    {
+                        _Context.AddLog($"Step {stepNumber} skipped: 条件不满足，跳过 {operation.Summary}。");
+                        continue;
+                    }
+
+                }
+            }
+
             DateTime startTime = DateTime.Now;
             RaiseStepExecuting(new BusinessStepExecutionEventArgs(
                 businessName,
@@ -266,10 +217,10 @@ public sealed class BusinessExecutionService
                 startTime,
                 null));
 
-            SchemeStepExecutionOutput output;
+            ExecutionResult output;
             try
             {
-                output = await ExecuteOperationAsync(gate, operation, inputParameters, returnValues)
+                output = await ExecuteOperationAsync(operation)
                     .ConfigureAwait(false);
             }
             catch (OperationCanceledException)
@@ -278,10 +229,15 @@ public sealed class BusinessExecutionService
             }
             catch (Exception ex)
             {
-                output = SchemeStepExecutionOutput.Failure(ex.Message);
+                output = ExecutionResult.Failure(ex.Message);
             }
 
-            await ProcessStepResultAsync(gate, operation, returnValues, output).ConfigureAwait(false);
+            if (operation.DelayMilliseconds > 0)
+            {
+                await DelayWithControlAsync(operation.DelayMilliseconds).ConfigureAwait(false);
+            }
+
+            await ProcessStepResultAsync(_Context, operation, output).ConfigureAwait(false);
 
             string message = output.IsSuccess
                 ? $"Step {stepNumber} finished: {operation.Summary}."
@@ -292,75 +248,140 @@ public sealed class BusinessExecutionService
                 stepNumber,
                 output.IsSuccess,
                 message,
-                output.Result,
+                null,
                 startTime,
                 DateTime.Now));
 
             if (!output.IsSuccess)
             {
-                return ExecutionResult.CreateFailure(message, businessName, output.Result);
+                return ExecutionResult.Failure(message);
             }
-
-            lastResult = output.Result;
         }
 
-        return ExecutionResult.CreateSuccess($"业务 {businessName} 执行完成。", businessName, lastResult);
+        return ExecutionResult.Success($"业务 {businessName} 执行完成。");
     }
 
-    /// <summary>步骤执行后统一回写返回值、推送视图数据并执行可控延时。</summary>
-    private static async Task ProcessStepResultAsync(
-        ExecutionGate context,
-        WorkStepOperation operation,
-        Dictionary<string, string> returnValues,
-        SchemeStepExecutionOutput output)
+    /// <summary>按步骤 Id 查找 NG 跳转目标位置；目标不存在时返回 false。</summary>
+    private bool TryFindOperationIndexById(
+        IReadOnlyList<WorkStepOperation> operations,
+        string? jumpStepId,
+        out int jumpIndex)
     {
-        string resultText = output.Result?.ToString() ?? string.Empty;
-        foreach (var rv in operation.ReturnValues)
+        string targetId = jumpStepId?.Trim() ?? string.Empty;
+        for (int i = 0; i < operations.Count; i++)
         {
-            if (!string.IsNullOrWhiteSpace(operation.ReturnValue) &&
-                !string.IsNullOrWhiteSpace(rv.ReturnParameterName))
+            if (!string.IsNullOrWhiteSpace(targetId) &&
+                string.Equals(operations[i].Id?.Trim(), targetId, StringComparison.OrdinalIgnoreCase))
             {
-                // 返回值字典与参数下拉框使用同一命名规则，后续步骤可直接按“返回值_返回值键”引用。
-                string returnValueName = $"{operation.ReturnValue.Trim()}_{rv.ReturnParameterName.Trim()}";
-                returnValues[returnValueName] = resultText;
+                jumpIndex = i;
+                return true;
             }
         }
-        
+
+        jumpIndex = -1;
+        return false;
+    }
+
+    /// <summary>步骤执行后统一推送视图数据并执行可控延时；业务返回值已由业务方法直接写入上下文 Datas。</summary>
+    private async Task ProcessStepResultAsync(
+        BusinessExecutionContext context,
+        WorkStepOperation operation,
+        ExecutionResult output)
+    {
+        string resultText = output.Message;
+
         foreach (var rv in operation.ReturnValues.Where(rv => rv.IsShowView))
         {
-            Module.Business.Business.System.SendDataToView(rv.ViewDataName, resultText);
+            if (string.IsNullOrWhiteSpace(rv.ViewDataName))
+            {
+                return;
+            }
+
+            _eventAggregator?.GetEvent<Module.Business.Business.SystemBusiness.MessageShowView>().Publish(
+                new Module.Business.Business.SystemBusiness.MessageShowView
+                {
+                    Name = rv.ViewDataName,
+                    Value = resultText
+                });
         }
 
-        if (operation.DelayMilliseconds > 0)
-        {
-            await DelayWithControlAsync(context, operation.DelayMilliseconds).ConfigureAwait(false);
-        }
+       
     }
 
-    /// <summary>按操作类型分派到 Lua、判断或业务方法执行分支。</summary>
-    private async Task<SchemeStepExecutionOutput> ExecuteOperationAsync(
-        ExecutionGate context,
-        WorkStepOperation operation,
-        IReadOnlyDictionary<string, string> inputParameters,
-        IReadOnlyDictionary<string, string> returnValues)
+    /// <summary>按操作类型分派：嵌套业务、Lua、判断或业务方法执行分支。</summary>
+    private async Task<ExecutionResult> ExecuteOperationAsync(
+        WorkStepOperation operation)
     {
         return operation.OperationObjectName switch
         {
-            "Lua" => ExecuteLua(operation, inputParameters, returnValues),
-            "判断" => ExecuteJudge(operation, inputParameters, returnValues),
-            _ => await ExecuteBusinessMethodAsync(context, operation, inputParameters, returnValues).ConfigureAwait(false)
+            "Lua" => ExecuteLua(operation),
+            "判断" => ExecuteJudge(operation),
+            "业务" => await ExecuteNestedBusinessAsync(operation).ConfigureAwait(false),
+            _ => await ExecuteBusinessMethodAsync(operation).ConfigureAwait(false)
         };
+    }
+
+    /// <summary>
+    /// 执行嵌套业务：以独立的入参副本与返回值作用域运行目标业务，
+    /// 结束后按“嵌套步骤返回值名_内部返回值键”把内部返回值合并回外层。
+    /// </summary>
+    private async Task<ExecutionResult> ExecuteNestedBusinessAsync(
+        WorkStepOperation operation)
+    {
+        string businessName = operation.PCommandName?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(businessName))
+        {
+            return ExecutionResult.Failure("嵌套业务步骤未配置业务名称。");
+        }
+
+        IReadOnlyList<WorkStepOperation>? operations = await ResolveOperationsAsync(businessName)
+            .ConfigureAwait(false);
+        if (operations is null)
+        {
+            return ExecutionResult.Failure($"未找到业务：{businessName}。");
+        }
+
+        if (operations.Count == 0)
+        {
+            return ExecutionResult.Failure($"业务“{businessName}”没有可执行操作。");
+        }
+
+        // 上下文切换到嵌套作用域：入参为嵌套步骤配置的输入参数（在外层作用域完成解析），返回值为全新字典。
+        Dictionary<string, string> previousDatas = new(_Context.Datas, StringComparer.OrdinalIgnoreCase);
+        _Context.ResetDatas(ResolveOperationParameterValues(operation));
+        _Context.AddLog($"开始执行嵌套业务：{businessName}。");
+        try
+        {
+            ExecutionResult result = await ExecuteOperationsAsync(
+                    businessName,
+                    operations)
+                .ConfigureAwait(false);
+            _Context.AddLog(result.IsSuccess
+                ? $"嵌套业务 {businessName} 执行完成。"
+                : $"嵌套业务 {businessName} 执行失败：{result.Message}");
+            return result.IsSuccess
+                ? ExecutionResult.Success(string.Empty)
+                : ExecutionResult.Failure(result.Message);
+        }
+        finally
+        {
+            // 无论成败都把嵌套内部返回值合并回外层（保留现场），再恢复外层作用域。
+            string prefix = string.IsNullOrWhiteSpace(operation.ReturnValue) ? "_" : $"{operation.ReturnValue.Trim()}_";
+            foreach (KeyValuePair<string, string> returnValue in _Context.Datas)
+            {
+                previousDatas[prefix + returnValue.Key] = returnValue.Value;
+            }
+
+            _Context.ResetDatas(previousDatas);
+        }
     }
 
     /// <summary>
     /// 执行业务方法：名称对应业务操作目录时走目录调用，其余按设备通信报文发送。
     /// “System”开头的步骤统一按系统业务操作处理。
     /// </summary>
-    private async Task<SchemeStepExecutionOutput> ExecuteBusinessMethodAsync(
-        ExecutionGate context,
-        WorkStepOperation operation,
-        IReadOnlyDictionary<string, string> inputParameters,
-        IReadOnlyDictionary<string, string> returnValues)
+    private async Task<ExecutionResult> ExecuteBusinessMethodAsync(
+        WorkStepOperation operation)
     {
         string operationObjectName = operation.OperationObjectName?.Trim() ?? string.Empty;
         string operationId = operation.PCommandName?.Trim() ?? string.Empty;
@@ -369,35 +390,38 @@ public sealed class BusinessExecutionService
 
         if (isSystemOperation || BusinessOperationCatalog.Find(catalogDeviceId, operationId) is not null)
         {
-            Dictionary<string, string> parameterValues = ResolveOperationParameterValues(
-                operation,
-                inputParameters,
-                returnValues);
+            Dictionary<string, string> parameterValues = ResolveOperationParameterValues(operation);
             BusinessOperationInvocationResult result = await BusinessOperationInvoker
                 .InvokeAsync(
                     isSystemOperation ? "System" : catalogDeviceId,
                     operationId,
                     parameterValues,
                     string.IsNullOrWhiteSpace(operationObjectName) ? null : operationObjectName,
-                    context.CancellationToken)
+                    _Context)
                 .ConfigureAwait(false);
 
-            context.ThrowIfCancellationRequested();
+            _Context.ThrowIfCancellationRequested();
 
-            return result.IsSuccess
-                ? SchemeStepExecutionOutput.Success(result.Result)
-                : SchemeStepExecutionOutput.Failure(result.Message, result.Result);
+            // 业务返回值已由业务方法直接写入上下文 Datas，此处不再做前缀合并。
+            if (result.IsSuccess && result.BusinessResult)
+            {
+                return ExecutionResult.Success(string.Empty);
+            }
+
+            // 业务方法返回 false：优先使用业务类设置的失败原因，未设置时使用兜底消息。
+            string failureMessage = result.IsSuccess
+                ? result.ErrorMessage ?? $"业务方法 {operationId} 执行返回 false。"
+                : result.Message;
+            return ExecutionResult.Failure(failureMessage);
         }
 
-        return await ExecuteDeviceOperationAsync(context, operation, inputParameters, returnValues)
+        return await ExecuteDeviceOperationAsync(operation)
             .ConfigureAwait(false);
     }
 
     /// <summary>将输入参数注入 Lua 脚本前缀，执行脚本并返回脚本结果。</summary>
-    private static SchemeStepExecutionOutput ExecuteLua(
-        WorkStepOperation operation,
-        IReadOnlyDictionary<string, string> inputParameters,
-        IReadOnlyDictionary<string, string> returnValues)
+    private ExecutionResult ExecuteLua(
+        WorkStepOperation operation)
     {
         string parameterAssignments = string.Join(
             Environment.NewLine,
@@ -405,7 +429,7 @@ public sealed class BusinessExecutionService
                 .OrderBy(parameter => parameter.Num)
                 .Where(parameter => !string.IsNullOrWhiteSpace(parameter.ParameterName))
                 .Select(parameter =>
-                    $"{parameter.ParameterName.Trim()}=\"{ResolveParameterValue(parameter, inputParameters, returnValues)}\""));
+                    $"{parameter.ParameterName.Trim()}=\"{_Context.GetValue(parameter.ParameterType, parameter.Value)}\""));
         string script = string.IsNullOrEmpty(parameterAssignments)
             ? operation.LuaScript ?? string.Empty
             : $"{parameterAssignments}{Environment.NewLine}{operation.LuaScript}";
@@ -413,35 +437,29 @@ public sealed class BusinessExecutionService
         object[] results = new LuaManage().DoString(script);
         if (results.Length == 1 && results[0] is Exception ex)
         {
-            return SchemeStepExecutionOutput.Failure(ex.Message, ex);
+            return ExecutionResult.Failure(ex.Message);
         }
 
         string resultText = string.Join(", ", results.Select(item => item?.ToString() ?? string.Empty));
-        return SchemeStepExecutionOutput.Success(resultText);
+        return ExecutionResult.Success(resultText);
     }
 
     /// <summary>根据判断操作的关系符和参数计算布尔结果。</summary>
-    private static SchemeStepExecutionOutput ExecuteJudge(
-        WorkStepOperation operation,
-        IReadOnlyDictionary<string, string> inputParameters,
-        IReadOnlyDictionary<string, string> returnValues)
+    private ExecutionResult ExecuteJudge(
+        WorkStepOperation operation)
     {
-        string relationOperator = operation.PCommandName?.Trim() ?? string.Empty;
-        List<string> values = operation.Parameters
-            .OrderBy(parameter => parameter.Num)
-            .Select(parameter => ResolveParameterValue(parameter, inputParameters, returnValues))
-            .ToList();
+        string leftValue = _Context.GetValue(operation.ConditionExecution.LeftParameterType, operation.ConditionExecution.LeftValue);
+        string rightValue = _Context.GetValue(operation.ConditionExecution.RightParameterType, operation.ConditionExecution.RightValue);
 
-        string leftValue = GetValue(values, 0);
-        string rightValue = GetValue(values, 1);
+        string relationOperator = operation.ConditionExecution.RelationOperator?.Trim() ?? string.Empty;
         if (!TryEvaluateCondition(relationOperator, leftValue, rightValue, out bool result))
         {
-            return SchemeStepExecutionOutput.Failure($"无法识别判断关系符“{relationOperator}”。");
+            return ExecutionResult.Failure($"无法识别判断关系符“{relationOperator}”。");
         }
 
         return result
-            ? SchemeStepExecutionOutput.Success(true)
-            : SchemeStepExecutionOutput.Failure($"Judge method '{relationOperator}' returned false.", false);
+            ? ExecutionResult.Success(string.Empty)
+            : ExecutionResult.Failure($"Judge method '{relationOperator}' returned false.");
     }
 
     #endregion
@@ -532,27 +550,21 @@ public sealed class BusinessExecutionService
     #region 设备通信操作
 
     /// <summary>构建设备报文并通过通信中介器执行设备读写操作。</summary>
-    private async Task<SchemeStepExecutionOutput> ExecuteDeviceOperationAsync(
-        ExecutionGate context,
-        WorkStepOperation operation,
-        IReadOnlyDictionary<string, string> inputParameters,
-        IReadOnlyDictionary<string, string> returnValues)
+    private async Task<ExecutionResult> ExecuteDeviceOperationAsync(
+        WorkStepOperation operation)
     {
         string communicationName = operation.OperationObjectName?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(communicationName))
         {
-            return SchemeStepExecutionOutput.Failure("Communication name is required.");
+            return ExecutionResult.Failure("Communication name is required.");
         }
 
         if (_mediator is null)
         {
-            return SchemeStepExecutionOutput.Failure("Device communication mediator is not configured.");
+            return ExecutionResult.Failure("Device communication mediator is not configured.");
         }
 
-        Dictionary<string, string> parameterValues = ResolveOperationParameterValues(
-            operation,
-            inputParameters,
-            returnValues);
+        Dictionary<string, string> parameterValues = ResolveOperationParameterValues(operation);
         // 命令文本中的“{{参数名}}”按已解析的参数值替换，未匹配的占位符原样保留。
         string message = PlaceholderRegex.Replace(operation.PCommandName ?? string.Empty, match =>
         {
@@ -561,17 +573,16 @@ public sealed class BusinessExecutionService
         });
 
         DeviceExecutionActionResult result = await _mediator
-            .Send(new SendDeviceDataRequest(communicationName, new SendReceiveModel(message)), context.CancellationToken)
+            .Send(new SendDeviceDataRequest(communicationName, new SendReceiveModel(message)), _Context.CancellationToken)
             .ConfigureAwait(false);
-        context.ThrowIfCancellationRequested();
+        _Context.ThrowIfCancellationRequested();
 
         return result.IsSuccess
-            ? SchemeStepExecutionOutput.Success(result.Result ?? string.Empty)
-            : SchemeStepExecutionOutput.Failure(
+            ? ExecutionResult.Success(result.Result?.ToString() ?? string.Empty)
+            : ExecutionResult.Failure(
                 string.IsNullOrWhiteSpace(result.Message)
                     ? $"Communication '{communicationName}' write failed."
-                    : result.Message,
-                result.Result);
+                    : result.Message);
     }
 
     #endregion
@@ -579,10 +590,8 @@ public sealed class BusinessExecutionService
     #region 步骤参数解析
 
     /// <summary>按参数顺序将步骤操作参数解析为名称到值的字典，重复名称取首个。</summary>
-    private static Dictionary<string, string> ResolveOperationParameterValues(
-        WorkStepOperation operation,
-        IReadOnlyDictionary<string, string> inputParameters,
-        IReadOnlyDictionary<string, string> returnValues)
+    private Dictionary<string, string> ResolveOperationParameterValues(
+        WorkStepOperation operation)
     {
         return operation.Parameters
             .OrderBy(parameter => parameter.Num)
@@ -590,40 +599,12 @@ public sealed class BusinessExecutionService
             .GroupBy(parameter => parameter.ParameterName.Trim(), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(
                 group => group.Key,
-                group => ResolveParameterValue(group.First(), inputParameters, returnValues),
+                group => _Context.GetValue(group.First().ParameterType, group.First().Value),
                 StringComparer.OrdinalIgnoreCase);
     }
 
-    /// <summary>根据参数类型从设置值、业务值、返回值或全局值中解析实际值。</summary>
-    private static string ResolveParameterValue(
-        InputParameter parameter,
-        IReadOnlyDictionary<string, string> inputParameters,
-        IReadOnlyDictionary<string, string> returnValues)
-    {
-        string type = parameter.ParameterType?.Trim() ?? string.Empty;
-        string value = parameter.Value?.Trim() ?? string.Empty;
-
-        return type switch
-        {
-            "设置值" => value,
-            // 业务值按“业务参数名”取值，未配置业务参数时回退到输入参数名称。
-            "业务值" => inputParameters.TryGetValue(value, out string? configuredValue)
-                ? configuredValue
-                : parameter.ParameterName?.Trim() ?? string.Empty,
-            "返回值" => returnValues.TryGetValue(value, out string? returnValue) ? returnValue : string.Empty,
-            "全局值" => string.Empty,
-            _ => value
-        };
-    }
-
-    /// <summary>安全读取指定索引的判断参数，不存在时返回空字符串。</summary>
-    private static string GetValue(IReadOnlyList<string> values, int index)
-    {
-        return index >= 0 && index < values.Count ? values[index] : string.Empty;
-    }
-
-    /// <summary>将外部业务参数整合为只读字典，键忽略大小写。</summary>
-    private static IReadOnlyDictionary<string, string> ToParameterMap(
+    /// <summary>将外部业务参数整合为字典，键忽略大小写。</summary>
+    private static Dictionary<string, string> ToParameterMap(
         IReadOnlyDictionary<string, string>? parameters)
     {
         Dictionary<string, string> normalized = new(StringComparer.OrdinalIgnoreCase);
@@ -662,16 +643,16 @@ public sealed class BusinessExecutionService
     }
 
     /// <summary>执行可响应暂停与取消请求的分段延时。</summary>
-    internal static async Task DelayWithControlAsync(ExecutionGate context, int delayMilliseconds)
+    private async Task DelayWithControlAsync(int delayMilliseconds)
     {
         int remaining = Math.Max(0, delayMilliseconds);
         while (remaining > 0)
         {
-            await context.WaitIfPausedAsync().ConfigureAwait(false);
-            context.ThrowIfCancellationRequested();
+            await _Context.WaitIfPausedAsync().ConfigureAwait(false);
+            _Context.ThrowIfCancellationRequested();
 
             int delay = Math.Min(remaining, ControlPollingIntervalMilliseconds);
-            await Task.Delay(delay, context.CancellationToken).ConfigureAwait(false);
+            await Task.Delay(delay, _Context.CancellationToken).ConfigureAwait(false);
             remaining -= delay;
         }
     }
@@ -686,45 +667,6 @@ public sealed class BusinessExecutionService
     private void RaiseStepExecuted(BusinessStepExecutionEventArgs args)
     {
         StepExecuted?.Invoke(this, args);
-    }
-
-    /// <summary>当前异步执行链的上下文帧，供嵌套业务复用外层入参、闸门与递归检测。</summary>
-    private sealed class ExecutionContextFrame
-    {
-        /// <summary>创建执行上下文帧。</summary>
-        public ExecutionContextFrame(
-            BusinessExecutionService executor,
-            ExecutionGate gate,
-            IReadOnlyDictionary<string, string> inputParameters,
-            IReadOnlyList<string> activeNames)
-        {
-            Executor = executor;
-            Gate = gate;
-            InputParameters = inputParameters;
-            ActiveNames = activeNames;
-        }
-
-        /// <summary>获取当前执行器实例。</summary>
-        public BusinessExecutionService Executor { get; }
-
-        /// <summary>获取当前执行的暂停与取消闸门。</summary>
-        public ExecutionGate Gate { get; }
-
-        /// <summary>获取当前执行的业务参数。</summary>
-        public IReadOnlyDictionary<string, string> InputParameters { get; }
-
-        /// <summary>获取当前执行链中正在展开的业务名称。</summary>
-        public IReadOnlyList<string> ActiveNames { get; }
-
-        /// <summary>返回追加指定业务名称后的新上下文帧。</summary>
-        public ExecutionContextFrame WithActiveName(string businessName)
-        {
-            return new ExecutionContextFrame(
-                Executor,
-                Gate,
-                InputParameters,
-                ActiveNames.Append(businessName).ToArray());
-        }
     }
 
     #endregion
@@ -783,39 +725,6 @@ public sealed class BusinessStepExecutionEventArgs : EventArgs
 
     /// <summary>获取本次执行耗时。</summary>
     public TimeSpan? ExecutionTime { get; }
-}
-
-/// <summary>单个步骤操作执行后的内部统一输出。</summary>
-internal sealed class SchemeStepExecutionOutput
-{
-    /// <summary>创建步骤执行输出。</summary>
-    private SchemeStepExecutionOutput(bool isSuccess, string message, object? result)
-    {
-        IsSuccess = isSuccess;
-        Message = message ?? string.Empty;
-        Result = result;
-    }
-
-    /// <summary>获取步骤操作是否成功。</summary>
-    public bool IsSuccess { get; }
-
-    /// <summary>获取步骤操作结果说明。</summary>
-    public string Message { get; }
-
-    /// <summary>获取步骤操作返回值。</summary>
-    public object? Result { get; }
-
-    /// <summary>创建成功的步骤执行输出。</summary>
-    public static SchemeStepExecutionOutput Success(object? result)
-    {
-        return new SchemeStepExecutionOutput(true, string.Empty, result);
-    }
-
-    /// <summary>创建失败的步骤执行输出。</summary>
-    public static SchemeStepExecutionOutput Failure(string message, object? result = null)
-    {
-        return new SchemeStepExecutionOutput(false, message, result);
-    }
 }
 
 #endregion

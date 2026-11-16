@@ -19,8 +19,8 @@ public partial class TestDataTable : UserControl
     private const double MinimumTableWidth = MinFieldWidth * FlexibleColumnCount + ResultWidth;
     private const double HeaderHeight = 30;
     private const double RowHeight = 32;
-    private const double WorkStepMaxHeight = 400;
-    private const int MaxVisibleMergedRows = (int)(WorkStepMaxHeight / RowHeight);
+    private const double BusinessStepMaxHeight = 400;
+    private const int MaxVisibleMergedRows = (int)(BusinessStepMaxHeight / RowHeight);
     private double _lastLayoutWidth;
 
     public static readonly DependencyProperty ItemsSourceProperty =
@@ -30,12 +30,12 @@ public partial class TestDataTable : UserControl
             typeof(TestDataTable),
             new PropertyMetadata(null, OnItemsSourceChanged));
 
-    public static readonly DependencyProperty WorkStepPathProperty =
+    public static readonly DependencyProperty BusinessStepPathProperty =
         DependencyProperty.Register(
-            nameof(WorkStepPath),
+            nameof(BusinessStepPath),
             typeof(string),
             typeof(TestDataTable),
-            new PropertyMetadata("WorkStep", OnPathChanged));
+            new PropertyMetadata("BusinessName", OnPathChanged));
 
     public static readonly DependencyProperty NamePathProperty =
         DependencyProperty.Register(
@@ -65,12 +65,12 @@ public partial class TestDataTable : UserControl
             typeof(TestDataTable),
             new PropertyMetadata("Result", OnPathChanged));
 
-    public static readonly DependencyProperty WorkStepElapsedTimePathProperty =
+    public static readonly DependencyProperty BusinessStepElapsedTimePathProperty =
         DependencyProperty.Register(
-            nameof(WorkStepElapsedTimePath),
+            nameof(BusinessStepElapsedTimePath),
             typeof(string),
             typeof(TestDataTable),
-            new PropertyMetadata("WorkStepElapsedTime", OnPathChanged));
+            new PropertyMetadata("BusinessStepElapsedTime", OnPathChanged));
 
     private static readonly Brush FailureBrush =
         (Brush)new BrushConverter().ConvertFromString("#D14343")!;
@@ -95,10 +95,10 @@ public partial class TestDataTable : UserControl
         set => SetValue(ItemsSourceProperty, value);
     }
 
-    public string WorkStepPath
+    public string BusinessStepPath
     {
-        get => (string?)GetValue(WorkStepPathProperty) ?? string.Empty;
-        set => SetValue(WorkStepPathProperty, value ?? string.Empty);
+        get => (string?)GetValue(BusinessStepPathProperty) ?? string.Empty;
+        set => SetValue(BusinessStepPathProperty, value ?? string.Empty);
     }
 
     public string NamePath
@@ -125,10 +125,10 @@ public partial class TestDataTable : UserControl
         set => SetValue(ResultPathProperty, value ?? string.Empty);
     }
 
-    public string WorkStepElapsedTimePath
+    public string BusinessStepElapsedTimePath
     {
-        get => (string?)GetValue(WorkStepElapsedTimePathProperty) ?? string.Empty;
-        set => SetValue(WorkStepElapsedTimePathProperty, value ?? string.Empty);
+        get => (string?)GetValue(BusinessStepElapsedTimePathProperty) ?? string.Empty;
+        set => SetValue(BusinessStepElapsedTimePathProperty, value ?? string.Empty);
     }
 
     private static void OnItemsSourceChanged(DependencyObject dependencyObject, DependencyPropertyChangedEventArgs e)
@@ -225,9 +225,9 @@ public partial class TestDataTable : UserControl
             return;
         }
 
-        foreach (WorkStepGroup group in CreateWorkStepGroups(rows))
+        foreach (BusinessStepGroup group in CreateBusinessStepGroups(rows))
         {
-            TablePanel.Children.Add(CreateWorkStepGroupGrid(group));
+            TablePanel.Children.Add(CreateBusinessStepGroupGrid(group));
         }
     }
 
@@ -235,7 +235,7 @@ public partial class TestDataTable : UserControl
     {
         ColumnWidths columnWidths = GetColumnWidths();
         Grid headerGrid = CreateGrid(
-            columnWidths.WorkStep,
+            columnWidths.BusinessStep,
             columnWidths.Name,
             columnWidths.TestValue,
             columnWidths.Result,
@@ -254,7 +254,7 @@ public partial class TestDataTable : UserControl
     {
         ColumnWidths columnWidths = GetColumnWidths();
         Grid emptyGrid = CreateGrid(
-            columnWidths.WorkStep,
+            columnWidths.BusinessStep,
             columnWidths.Name,
             columnWidths.TestValue,
             columnWidths.Result,
@@ -269,7 +269,7 @@ public partial class TestDataTable : UserControl
         return emptyGrid;
     }
 
-    private Grid CreateWorkStepGroupGrid(WorkStepGroup group)
+    private Grid CreateBusinessStepGroupGrid(BusinessStepGroup group)
     {
         ColumnWidths columnWidths = GetColumnWidths();
         Grid groupGrid = new()
@@ -277,21 +277,21 @@ public partial class TestDataTable : UserControl
             Width = columnWidths.Total,
             HorizontalAlignment = HorizontalAlignment.Left
         };
-        groupGrid.ColumnDefinitions.Add(CreateColumn(columnWidths.WorkStep));
+        groupGrid.ColumnDefinitions.Add(CreateColumn(columnWidths.BusinessStep));
         groupGrid.ColumnDefinitions.Add(CreateColumn(columnWidths.Detail));
 
-        double groupHeight = Math.Min(group.Rows.Count * RowHeight, WorkStepMaxHeight);
+        double groupHeight = Math.Min(group.Rows.Count * RowHeight, BusinessStepMaxHeight);
         groupGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(groupHeight) });
 
         bool hasFailure = group.Rows.Any(row => IsFailure(row.Result));
-        Border workStepCell = CreateCellBorder(0, 0, 1, 1, false);
-        workStepCell.Child = CreateWorkStepContent(group.WorkStep, group.ElapsedTime, hasFailure);
-        groupGrid.Children.Add(workStepCell);
+        Border businessStepCell = CreateCellBorder(0, 0, 1, 1, false);
+        businessStepCell.Child = CreateBusinessStepContent(group.BusinessStep, group.ElapsedTime, hasFailure);
+        groupGrid.Children.Add(businessStepCell);
 
         ScrollViewer detailScrollViewer = new()
         {
             Height = groupHeight,
-            MaxHeight = WorkStepMaxHeight,
+            MaxHeight = BusinessStepMaxHeight,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Content = CreateDetailGrid(group.Rows, columnWidths)
@@ -588,37 +588,37 @@ public partial class TestDataTable : UserControl
         return ItemsSource
             .Cast<object>()
             .Select(item => new TableRowData(
-                ResolveValue(item, WorkStepPath),
+                ResolveValue(item, BusinessStepPath),
                 ResolveValue(item, NamePath),
                 ResolveValue(item, TestValuePath),
                 ResolveValue(item, JudgmentConditionPath),
                 ResolveValue(item, ResultPath),
-                ResolveValue(item, WorkStepElapsedTimePath)))
+                ResolveValue(item, BusinessStepElapsedTimePath)))
             .ToList();
     }
 
-    private static List<WorkStepGroup> CreateWorkStepGroups(IReadOnlyList<TableRowData> rows)
+    private static List<BusinessStepGroup> CreateBusinessStepGroups(IReadOnlyList<TableRowData> rows)
     {
-        List<WorkStepGroup> groups = new();
+        List<BusinessStepGroup> groups = new();
         int startIndex = 0;
 
         while (startIndex < rows.Count)
         {
-            string workStep = rows[startIndex].WorkStep;
+            string businessStep = rows[startIndex].BusinessStep;
             List<TableRowData> groupRows = new();
 
             while (startIndex < rows.Count &&
-                   string.Equals(workStep, rows[startIndex].WorkStep, StringComparison.Ordinal))
+                   string.Equals(businessStep, rows[startIndex].BusinessStep, StringComparison.Ordinal))
             {
                 groupRows.Add(rows[startIndex]);
                 startIndex++;
             }
 
             string elapsedTime = groupRows
-                .Select(row => row.WorkStepElapsedTime)
+                .Select(row => row.BusinessStepElapsedTime)
                 .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value)) ?? string.Empty;
 
-            groups.Add(new WorkStepGroup(workStep, elapsedTime, groupRows));
+            groups.Add(new BusinessStepGroup(businessStep, elapsedTime, groupRows));
         }
 
         return groups;
@@ -656,11 +656,11 @@ public partial class TestDataTable : UserControl
         return string.Equals(result?.Trim(), "NG", StringComparison.OrdinalIgnoreCase);
     }
 
-    private UIElement CreateWorkStepContent(string workStep, string elapsedTime, bool hasFailure)
+    private UIElement CreateBusinessStepContent(string businessStep, string elapsedTime, bool hasFailure)
     {
         if (string.IsNullOrWhiteSpace(elapsedTime))
         {
-            return CreateTextBlock(workStep, hasFailure, false, true);
+            return CreateTextBlock(businessStep, hasFailure, false, true);
         }
 
         StackPanel panel = new()
@@ -669,7 +669,7 @@ public partial class TestDataTable : UserControl
             VerticalAlignment = VerticalAlignment.Center
         };
 
-        panel.Children.Add(CreateTextBlock(workStep, hasFailure, false, true));
+        panel.Children.Add(CreateTextBlock(businessStep, hasFailure, false, true));
 
         TextBlock elapsedText = CreateTextBlock($"耗时 {elapsedTime}", hasFailure, false, true);
         elapsedText.Margin = new Thickness(0, 4, 0, 0);
@@ -680,18 +680,18 @@ public partial class TestDataTable : UserControl
         return panel;
     }
 
-    private sealed record WorkStepGroup(string WorkStep, string ElapsedTime, IReadOnlyList<TableRowData> Rows);
+    private sealed record BusinessStepGroup(string BusinessStep, string ElapsedTime, IReadOnlyList<TableRowData> Rows);
 
     private readonly record struct TableRowData(
-        string WorkStep,
+        string BusinessStep,
         string Name,
         string TestValue,
         string JudgmentCondition,
         string Result,
-        string WorkStepElapsedTime);
+        string BusinessStepElapsedTime);
 
     private readonly record struct ColumnWidths(
-        double WorkStep,
+        double BusinessStep,
         double Name,
         double TestValue,
         double Result,
@@ -699,6 +699,6 @@ public partial class TestDataTable : UserControl
     {
         public double Detail => Name + TestValue + Result + JudgmentCondition;
 
-        public double Total => WorkStep + Detail;
+        public double Total => BusinessStep + Detail;
     }
 }

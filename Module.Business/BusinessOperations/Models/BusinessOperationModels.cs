@@ -58,25 +58,35 @@ public sealed record BusinessOperationDescriptor(
 #region 调用结果模型
 
 /// <summary>
-/// 业务方法调用结果，统一承载调用是否成功、错误消息和返回值。
+/// 业务方法调用结果，统一承载调用是否成功、业务方法 bool 结果与失败原因；
+/// 业务返回值由业务方法直接写入执行上下文 ReturnValues。
 /// </summary>
 public sealed class BusinessOperationInvocationResult
 {
     /// <summary>
     /// 创建业务方法调用结果。
     /// </summary>
-    /// <param name="isSuccess">调用是否成功。</param>
+    /// <param name="isSuccess">调用是否成功（未抛异常）。</param>
     /// <param name="message">失败或提示消息。</param>
-    /// <param name="result">业务方法返回值。</param>
-    private BusinessOperationInvocationResult(bool isSuccess, string message, object? result)
+    /// <param name="businessResult">业务方法 bool 返回值；调用失败时为 false。</param>
+    /// <param name="errorMessage">业务类设置的失败原因。</param>
+    /// <param name="result">业务方法返回值（bool）。</param>
+    private BusinessOperationInvocationResult(
+        bool isSuccess,
+        string message,
+        bool businessResult,
+        string? errorMessage,
+        object? result)
     {
         IsSuccess = isSuccess;
         Message = message ?? string.Empty;
+        BusinessResult = businessResult;
+        ErrorMessage = errorMessage;
         Result = result;
     }
 
     /// <summary>
-    /// 调用是否成功。
+    /// 调用是否成功（未抛异常）。
     /// </summary>
     public bool IsSuccess { get; }
 
@@ -86,29 +96,44 @@ public sealed class BusinessOperationInvocationResult
     public string Message { get; }
 
     /// <summary>
-    /// 业务方法返回值。
+    /// 业务方法 bool 返回值，即业务执行结果；调用失败时为 false。
+    /// </summary>
+    public bool BusinessResult { get; }
+
+    /// <summary>
+    /// 业务类设置的失败原因；未设置时为空。
+    /// </summary>
+    public string? ErrorMessage { get; }
+
+    /// <summary>
+    /// 业务方法返回值（bool）。
     /// </summary>
     public object? Result { get; }
 
     /// <summary>
-    /// 创建成功结果。
+    /// 创建调用成功结果；业务成败由 BusinessResult 表达。
     /// </summary>
-    /// <param name="result">业务方法返回值。</param>
+    /// <param name="businessResult">业务方法 bool 返回值。</param>
+    /// <param name="errorMessage">业务类设置的失败原因。</param>
     /// <returns>成功的业务调用结果。</returns>
-    public static BusinessOperationInvocationResult Success(object? result)
+    public static BusinessOperationInvocationResult Success(
+        bool businessResult,
+        string? errorMessage)
     {
-        return new BusinessOperationInvocationResult(true, string.Empty, result);
+        return new BusinessOperationInvocationResult(true, string.Empty, businessResult, errorMessage, businessResult);
     }
 
     /// <summary>
-    /// 创建失败结果。
+    /// 创建调用失败结果（业务方法抛出异常）。
     /// </summary>
     /// <param name="message">失败消息。</param>
-    /// <param name="result">失败时保留的返回值或异常对象。</param>
+    /// <param name="errorMessage">业务类设置的失败原因。</param>
     /// <returns>失败的业务调用结果。</returns>
-    public static BusinessOperationInvocationResult Failure(string message, object? result = null)
+    public static BusinessOperationInvocationResult Failure(
+        string message,
+        string? errorMessage)
     {
-        return new BusinessOperationInvocationResult(false, message, result);
+        return new BusinessOperationInvocationResult(false, message, false, errorMessage, false);
     }
 }
 

@@ -34,11 +34,11 @@ public sealed class TestMaxViewModel : ViewModelProperties, IDisposable
     private string _workOrderNo = "未下发";
     private string _selectedProductName = string.Empty;
     private TestProfileOption? _selectedProfile;
-    private TestDataDisplayItem? _selectedWorkStep;
+    private TestDataDisplayItem? _selectedBusinessStep;
     private string _runStateText = "待机";
     private string _elapsedTimeText = "0.0 s";
-    private string _currentWorkStepName = "等待启动";
-    private string _currentWorkStepElapsedTimeText = "0.0 s";
+    private string _currentBusinessStepName = "等待启动";
+    private string _currentBusinessStepElapsedTimeText = "0.0 s";
     private Brush _statusBrush = IdleBrush;
     private bool _disposed;
 
@@ -61,7 +61,7 @@ public sealed class TestMaxViewModel : ViewModelProperties, IDisposable
         RefreshSchemesCommand = new AsyncRelayCommand(_ => LoadSchemesAsync());
 
         TestData = new ObservableCollection<TestDataDisplayItem>();
-        WorkSteps = new ObservableCollection<TestDataDisplayItem>();
+        BusinessSteps = new ObservableCollection<TestDataDisplayItem>();
         ProductOptions = new ObservableCollection<string>(CreateDefaultProductOptions());
         ProfilesView = new ObservableCollection<TestProfileOption>();
         RunningLogs = new ObservableCollection<string>();
@@ -162,34 +162,34 @@ public sealed class TestMaxViewModel : ViewModelProperties, IDisposable
         private set => SetField(ref _elapsedTimeText, value);
     }
 
-    public string CurrentWorkStepName
+    public string CurrentBusinessStepName
     {
-        get => _currentWorkStepName;
+        get => _currentBusinessStepName;
         private set
         {
-            if (SetField(ref _currentWorkStepName, value))
+            if (SetField(ref _currentBusinessStepName, value))
             {
-                RefreshCurrentWorkStepMarkers();
+                RefreshCurrentBusinessStepMarkers();
             }
         }
     }
 
-    public string CurrentWorkStepElapsedTimeText
+    public string CurrentBusinessStepElapsedTimeText
     {
-        get => _currentWorkStepElapsedTimeText;
-        private set => SetField(ref _currentWorkStepElapsedTimeText, value);
+        get => _currentBusinessStepElapsedTimeText;
+        private set => SetField(ref _currentBusinessStepElapsedTimeText, value);
     }
 
     public ObservableCollection<TestDataDisplayItem> TestData { get; }
 
-    public ObservableCollection<TestDataDisplayItem> WorkSteps { get; }
+    public ObservableCollection<TestDataDisplayItem> BusinessSteps { get; }
 
-    public TestDataDisplayItem? SelectedWorkStep
+    public TestDataDisplayItem? SelectedBusinessStep
     {
-        get => _selectedWorkStep;
+        get => _selectedBusinessStep;
         set
         {
-            SelectWorkStep(value);
+            SelectBusinessStep(value);
         }
     }
 
@@ -233,7 +233,7 @@ public sealed class TestMaxViewModel : ViewModelProperties, IDisposable
         if (SelectedProfile is null)
         {
             SchemeName = "未选择方案";
-            WorkSteps.Clear();
+            BusinessSteps.Clear();
             LoadDefaultTestData();
         }
     }
@@ -253,15 +253,15 @@ public sealed class TestMaxViewModel : ViewModelProperties, IDisposable
 
     private void StartSingleStepTest()
     {
-        TestDataDisplayItem? targetWorkStep = SelectedWorkStep;
-        if (targetWorkStep is null && WorkSteps.Count > 0)
+        TestDataDisplayItem? targetBusinessStep = SelectedBusinessStep;
+        if (targetBusinessStep is null && BusinessSteps.Count > 0)
         {
-            targetWorkStep = WorkSteps.FirstOrDefault(step =>
-                !string.Equals(step.Result, "OK", StringComparison.OrdinalIgnoreCase)) ?? WorkSteps[0];
-            SelectedWorkStep = targetWorkStep;
+            targetBusinessStep = BusinessSteps.FirstOrDefault(step =>
+                !string.Equals(step.Result, "OK", StringComparison.OrdinalIgnoreCase)) ?? BusinessSteps[0];
+            SelectedBusinessStep = targetBusinessStep;
         }
 
-        StartTest("单步测试", targetWorkStep);
+        StartTest("单步测试", targetBusinessStep);
     }
 
     private void StartContinuousTest()
@@ -273,65 +273,65 @@ public sealed class TestMaxViewModel : ViewModelProperties, IDisposable
     {
         _elapsedStopwatch.Stop();
         UpdateElapsedTime();
-        ApplyCurrentWorkStepElapsedTime(ElapsedTimeText);
+        ApplyCurrentBusinessStepElapsedTime(ElapsedTimeText);
         _elapsedStopwatch.Reset();
         TestStatus = "待机";
         RunStateText = "待机";
         StatusBrush = IdleBrush;
-        CurrentWorkStepElapsedTimeText = "0.0 s";
+        CurrentBusinessStepElapsedTimeText = "0.0 s";
         AddLog(RunningLogs, $"{DateTime.Now:HH:mm:ss} {StationName} 已停止，进入待机。");
     }
 
-    private void StartTest(string statusText, TestDataDisplayItem? targetWorkStep)
+    private void StartTest(string statusText, TestDataDisplayItem? targetBusinessStep)
     {
         TestStatus = statusText;
         RunStateText = "测试中";
         StatusBrush = RunningBrush;
-        CurrentWorkStepName = ResolveCurrentWorkStepName(targetWorkStep);
+        CurrentBusinessStepName = ResolveCurrentBusinessStepName(targetBusinessStep);
         _elapsedStopwatch.Restart();
         UpdateElapsedTime();
-        ApplyCurrentWorkStepElapsedTime(ElapsedTimeText, targetWorkStep);
-        AddLog(RunningLogs, $"{DateTime.Now:HH:mm:ss} {StationName} 开始{statusText}，执行 {CurrentWorkStepName}。");
+        ApplyCurrentBusinessStepElapsedTime(ElapsedTimeText, targetBusinessStep);
+        AddLog(RunningLogs, $"{DateTime.Now:HH:mm:ss} {StationName} 开始{statusText}，执行 {CurrentBusinessStepName}。");
     }
 
     private void UpdateElapsedTime()
     {
         ElapsedTimeText = $"{_elapsedStopwatch.Elapsed.TotalSeconds:0.0} s";
-        CurrentWorkStepElapsedTimeText = ElapsedTimeText;
+        CurrentBusinessStepElapsedTimeText = ElapsedTimeText;
     }
 
-    private void ApplyCurrentWorkStepElapsedTime(string elapsedTimeText)
+    private void ApplyCurrentBusinessStepElapsedTime(string elapsedTimeText)
     {
-        ApplyCurrentWorkStepElapsedTime(elapsedTimeText, null);
+        ApplyCurrentBusinessStepElapsedTime(elapsedTimeText, null);
     }
 
-    private void ApplyCurrentWorkStepElapsedTime(string elapsedTimeText, TestDataDisplayItem? targetWorkStep)
+    private void ApplyCurrentBusinessStepElapsedTime(string elapsedTimeText, TestDataDisplayItem? targetBusinessStep)
     {
-        string workStepName = ResolveCurrentWorkStepName(targetWorkStep);
-        if (string.IsNullOrWhiteSpace(workStepName))
+        string businessName = ResolveCurrentBusinessStepName(targetBusinessStep);
+        if (string.IsNullOrWhiteSpace(businessName))
         {
             return;
         }
 
-        CurrentWorkStepName = workStepName;
-        CurrentWorkStepElapsedTimeText = elapsedTimeText;
+        CurrentBusinessStepName = businessName;
+        CurrentBusinessStepElapsedTimeText = elapsedTimeText;
 
         for (int i = 0; i < TestData.Count; i++)
         {
             TestDataDisplayItem item = TestData[i];
-            if (!string.Equals(item.WorkStep, workStepName, StringComparison.Ordinal))
+            if (!string.Equals(item.BusinessName, businessName, StringComparison.Ordinal))
             {
                 continue;
             }
 
             TestData[i] = new TestDataDisplayItem
             {
-                WorkStep = item.WorkStep,
+                BusinessName = item.BusinessName,
                 Name = item.Name,
                 TestValue = item.TestValue,
                 JudgmentCondition = item.JudgmentCondition,
                 Result = item.Result,
-                WorkStepElapsedTime = elapsedTimeText
+                BusinessStepElapsedTime = elapsedTimeText
             };
         }
     }
@@ -390,8 +390,8 @@ public sealed class TestMaxViewModel : ViewModelProperties, IDisposable
 
     private void ApplySelectedProfile()
     {
-        SchemeName = SelectedProfile?.WorkStepName ?? "未选择方案";
-        WorkSteps.Clear();
+        SchemeName = SelectedProfile?.SchemeName ?? "未选择方案";
+        BusinessSteps.Clear();
         TestData.Clear();
 
         if (SelectedProfile is null)
@@ -400,55 +400,55 @@ public sealed class TestMaxViewModel : ViewModelProperties, IDisposable
             return;
         }
 
-        foreach (TestProfileWorkStepOption workStep in SelectedProfile.WorkSteps)
+        foreach (TestProfileBusinessStepOption businessStep in SelectedProfile.BusinessSteps)
         {
             TestDataDisplayItem item = new()
             {
-                WorkStep = workStep.StepName,
-                Name = workStep.WorkStepName,
+                BusinessName = businessStep.BusinessName,
+                Name = businessStep.DisplayName,
                 TestValue = string.Empty,
-                JudgmentCondition = workStep.OperationCount > 0
-                    ? $"{workStep.OperationCount} 个步骤"
+                JudgmentCondition = businessStep.OperationCount > 0
+                    ? $"{businessStep.OperationCount} 个步骤"
                     : "无步骤",
                 Result = "待测"
             };
 
-            WorkSteps.Add(item);
+            BusinessSteps.Add(item);
             TestData.Add(item);
         }
 
-        CurrentWorkStepName = ResolveCurrentWorkStepName();
-        RefreshCurrentWorkStepMarkers();
-        CurrentWorkStepElapsedTimeText = "0.0 s";
+        CurrentBusinessStepName = ResolveCurrentBusinessStepName();
+        RefreshCurrentBusinessStepMarkers();
+        CurrentBusinessStepElapsedTimeText = "0.0 s";
     }
 
-    private string ResolveCurrentWorkStepName()
+    private string ResolveCurrentBusinessStepName()
     {
-        return ResolveCurrentWorkStepName(null);
+        return ResolveCurrentBusinessStepName(null);
     }
 
-    private string ResolveCurrentWorkStepName(TestDataDisplayItem? targetWorkStep)
+    private string ResolveCurrentBusinessStepName(TestDataDisplayItem? targetBusinessStep)
     {
-        if (targetWorkStep is not null && WorkSteps.Contains(targetWorkStep))
+        if (targetBusinessStep is not null && BusinessSteps.Contains(targetBusinessStep))
         {
-            return targetWorkStep.WorkStep;
+            return targetBusinessStep.BusinessName;
         }
 
-        return WorkSteps.FirstOrDefault(step =>
-                   !string.Equals(step.Result, "OK", StringComparison.OrdinalIgnoreCase))?.WorkStep ??
-               WorkSteps.FirstOrDefault()?.WorkStep ??
-               TestData.FirstOrDefault()?.WorkStep ??
+        return BusinessSteps.FirstOrDefault(step =>
+                   !string.Equals(step.Result, "OK", StringComparison.OrdinalIgnoreCase))?.BusinessName ??
+               BusinessSteps.FirstOrDefault()?.BusinessName ??
+               TestData.FirstOrDefault()?.BusinessName ??
                "等待启动";
     }
 
     private void LoadDefaultTestData()
     {
-        WorkSteps.Clear();
+        BusinessSteps.Clear();
         TestData.Clear();
 
-        foreach (TestDataDisplayItem item in CreateDefaultWorkSteps())
+        foreach (TestDataDisplayItem item in CreateDefaultBusinessSteps())
         {
-            WorkSteps.Add(item);
+            BusinessSteps.Add(item);
         }
 
         foreach (TestDataDisplayItem item in CreateDefaultTestData())
@@ -456,41 +456,41 @@ public sealed class TestMaxViewModel : ViewModelProperties, IDisposable
             TestData.Add(item);
         }
 
-        CurrentWorkStepName = ResolveCurrentWorkStepName();
-        RefreshCurrentWorkStepMarkers();
-        CurrentWorkStepElapsedTimeText = "0.0 s";
+        CurrentBusinessStepName = ResolveCurrentBusinessStepName();
+        RefreshCurrentBusinessStepMarkers();
+        CurrentBusinessStepElapsedTimeText = "0.0 s";
     }
 
-    private void RefreshCurrentWorkStepMarkers()
+    private void RefreshCurrentBusinessStepMarkers()
     {
-        TestDataDisplayItem? currentWorkStep = _selectedWorkStep is not null && WorkSteps.Contains(_selectedWorkStep)
-            ? _selectedWorkStep
-            : WorkSteps.FirstOrDefault(item =>
-                string.Equals(item.WorkStep, CurrentWorkStepName, StringComparison.Ordinal));
+        TestDataDisplayItem? currentBusinessStep = _selectedBusinessStep is not null && BusinessSteps.Contains(_selectedBusinessStep)
+            ? _selectedBusinessStep
+            : BusinessSteps.FirstOrDefault(item =>
+                string.Equals(item.BusinessName, CurrentBusinessStepName, StringComparison.Ordinal));
 
-        foreach (TestDataDisplayItem item in WorkSteps)
+        foreach (TestDataDisplayItem item in BusinessSteps)
         {
-            item.IsCurrent = ReferenceEquals(item, currentWorkStep);
+            item.IsCurrent = ReferenceEquals(item, currentBusinessStep);
         }
 
-        SetField(ref _selectedWorkStep, currentWorkStep, nameof(SelectedWorkStep));
+        SetField(ref _selectedBusinessStep, currentBusinessStep, nameof(SelectedBusinessStep));
     }
 
-    private void SelectWorkStep(TestDataDisplayItem? workStep)
+    private void SelectBusinessStep(TestDataDisplayItem? businessStep)
     {
-        if (workStep is null)
+        if (businessStep is null)
         {
-            SetField(ref _selectedWorkStep, null, nameof(SelectedWorkStep));
-            RefreshCurrentWorkStepMarkers();
+            SetField(ref _selectedBusinessStep, null, nameof(SelectedBusinessStep));
+            RefreshCurrentBusinessStepMarkers();
             return;
         }
 
-        SetField(ref _selectedWorkStep, workStep, nameof(SelectedWorkStep));
-        SetField(ref _currentWorkStepName, workStep.WorkStep, nameof(CurrentWorkStepName));
-        CurrentWorkStepElapsedTimeText = string.IsNullOrWhiteSpace(workStep.WorkStepElapsedTime)
+        SetField(ref _selectedBusinessStep, businessStep, nameof(SelectedBusinessStep));
+        SetField(ref _currentBusinessStepName, businessStep.BusinessName, nameof(CurrentBusinessStepName));
+        CurrentBusinessStepElapsedTimeText = string.IsNullOrWhiteSpace(businessStep.BusinessStepElapsedTime)
             ? "0.0 s"
-            : workStep.WorkStepElapsedTime;
-        RefreshCurrentWorkStepMarkers();
+            : businessStep.BusinessStepElapsedTime;
+        RefreshCurrentBusinessStepMarkers();
     }
 
     private void LoadDefaultLogs()
@@ -501,7 +501,7 @@ public sealed class TestMaxViewModel : ViewModelProperties, IDisposable
         FunctionLogs.Clear();
 
         RunningLogs.Add($"{DateTime.Now:HH:mm:ss} {StationName} 已加载默认方案，等待启动。");
-        RunningLogs.Add($"{DateTime.Now:HH:mm:ss} 当前业务：{CurrentWorkStepName}。");
+        RunningLogs.Add($"{DateTime.Now:HH:mm:ss} 当前业务：{CurrentBusinessStepName}。");
         MesLogs.Add($"{DateTime.Now:HH:mm:ss} MES 连接正常，等待上传。");
         ExceptionLogs.Add($"{DateTime.Now:HH:mm:ss} 暂无异常。");
         FunctionLogs.Add($"{DateTime.Now:HH:mm:ss} 测试模块初始化完成。");
@@ -540,7 +540,7 @@ public sealed class TestMaxViewModel : ViewModelProperties, IDisposable
         [
             new()
             {
-                WorkStep = "绝缘耐压",
+                BusinessName = "绝缘耐压",
                 Name = "输入电压",
                 TestValue = "24.1V",
                 JudgmentCondition = "23.0V - 25.5V",
@@ -548,7 +548,7 @@ public sealed class TestMaxViewModel : ViewModelProperties, IDisposable
             },
             new()
             {
-                WorkStep = "绝缘耐压",
+                BusinessName = "绝缘耐压",
                 Name = "绝缘电阻",
                 TestValue = "36.8MΩ",
                 JudgmentCondition = "> 20MΩ",
@@ -556,7 +556,7 @@ public sealed class TestMaxViewModel : ViewModelProperties, IDisposable
             },
             new()
             {
-                WorkStep = "绝缘耐压",
+                BusinessName = "绝缘耐压",
                 Name = "漏电流",
                 TestValue = "2.4mA",
                 JudgmentCondition = "< 3.0mA",
@@ -564,7 +564,7 @@ public sealed class TestMaxViewModel : ViewModelProperties, IDisposable
             },
             new()
             {
-                WorkStep = "温度复测",
+                BusinessName = "温度复测",
                 Name = "NTC 复测",
                 TestValue = "41.8℃",
                 JudgmentCondition = "20℃ - 38℃",
@@ -573,31 +573,31 @@ public sealed class TestMaxViewModel : ViewModelProperties, IDisposable
         ];
     }
 
-    private static TestDataDisplayItem[] CreateDefaultWorkSteps()
+    private static TestDataDisplayItem[] CreateDefaultBusinessSteps()
     {
         return
         [
             new()
             {
-                WorkStep = "上电自检",
+                BusinessName = "上电自检",
                 Name = "上电自检",
                 Result = "OK"
             },
             new()
             {
-                WorkStep = "条码绑定",
+                BusinessName = "条码绑定",
                 Name = "条码绑定",
                 Result = "OK"
             },
             new()
             {
-                WorkStep = "绝缘耐压",
+                BusinessName = "绝缘耐压",
                 Name = "绝缘耐压",
                 Result = "待测"
             },
             new()
             {
-                WorkStep = "结果上传",
+                BusinessName = "结果上传",
                 Name = "结果上传",
                 Result = "待测"
             }
@@ -619,59 +619,59 @@ public sealed class TestProfileOption
 {
     private TestProfileOption(
         string schemeId,
-        string workStepName,
+        string schemeName,
         string typeDisplayName,
         string summary,
-        IReadOnlyList<TestProfileWorkStepOption> workSteps)
+        IReadOnlyList<TestProfileBusinessStepOption> businessSteps)
     {
         SchemeId = schemeId;
-        WorkStepName = workStepName;
+        SchemeName = schemeName;
         TypeDisplayName = typeDisplayName;
         Summary = summary;
-        WorkSteps = workSteps;
+        BusinessSteps = businessSteps;
     }
 
     public string SchemeId { get; }
 
-    public string WorkStepName { get; }
+    public string SchemeName { get; }
 
     public string TypeDisplayName { get; }
 
     public string Summary { get; }
 
-    public IReadOnlyList<TestProfileWorkStepOption> WorkSteps { get; }
+    public IReadOnlyList<TestProfileBusinessStepOption> BusinessSteps { get; }
 
     public static TestProfileOption FromScheme(BusinessSchemeInfo scheme)
     {
-        TestProfileWorkStepOption[] workSteps = scheme.WorkSteps
+        TestProfileBusinessStepOption[] businessSteps = scheme.BusinessSteps
             .OrderBy(step => step.DisplayOrder)
-            .Select(TestProfileWorkStepOption.FromWorkStep)
+            .Select(TestProfileBusinessStepOption.FromBusinessStep)
             .ToArray();
 
         return new TestProfileOption(
             scheme.Id,
             scheme.SchemeName,
-            $"{workSteps.Length} 个业务",
-            workSteps.Length == 0
+            $"{businessSteps.Length} 个业务",
+            businessSteps.Length == 0
                 ? "未配置业务。"
-                : string.Join(" / ", workSteps.Select(step => step.StepName)),
-            workSteps);
+                : string.Join(" / ", businessSteps.Select(step => step.DisplayName)),
+            businessSteps);
     }
 }
 
-public sealed class TestProfileWorkStepOption
+public sealed class TestProfileBusinessStepOption
 {
-    private TestProfileWorkStepOption(
+    private TestProfileBusinessStepOption(
         string id,
         int displayOrder,
-        string workStepName,
-        string stepName,
+        string displayName,
+        string businessName,
         int operationCount)
     {
         Id = id;
         DisplayOrder = displayOrder;
-        WorkStepName = workStepName;
-        StepName = stepName;
+        DisplayName = displayName;
+        BusinessName = businessName;
         OperationCount = operationCount;
     }
 
@@ -679,23 +679,21 @@ public sealed class TestProfileWorkStepOption
 
     public int DisplayOrder { get; }
 
-    public string WorkStepName { get; }
+    /// <summary>步骤显示名称（用户自定义标签）。</summary>
+    public string DisplayName { get; }
 
-    public string StepName { get; }
+    /// <summary>所引用业务的名称（执行键）。</summary>
+    public string BusinessName { get; }
 
     public int OperationCount { get; }
 
-    public static TestProfileWorkStepOption FromWorkStep(BusinessSchemeWorkStepInfo workStep)
+    public static TestProfileBusinessStepOption FromBusinessStep(BusinessSchemeStepInfo businessStep)
     {
-        string stepName = string.IsNullOrWhiteSpace(workStep.StepName)
-            ? workStep.WorkStepName
-            : workStep.StepName;
-
-        return new TestProfileWorkStepOption(
-            workStep.Id,
-            workStep.DisplayOrder,
-            string.IsNullOrWhiteSpace(workStep.WorkStepName) ? stepName : workStep.WorkStepName,
-            stepName,
-            workStep.OperationCount);
+        return new TestProfileBusinessStepOption(
+            businessStep.Id,
+            businessStep.DisplayOrder,
+            businessStep.DisplayName,
+            businessStep.BusinessName,
+            businessStep.OperationCount);
     }
 }

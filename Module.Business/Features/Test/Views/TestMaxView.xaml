@@ -141,7 +141,7 @@
                                                FontSize="13"
                                                FontWeight="SemiBold"
                                                Foreground="{TemplateBinding Foreground}"
-                                               Text="{Binding SelectedItem.WorkStepName, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue=未选择方案}"
+                                               Text="{Binding SelectedItem.SchemeName, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue=未选择方案}"
                                                TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
                                 <Border Grid.Column="1"
@@ -453,11 +453,11 @@ Text="{Binding ElapsedTimeText}" />
                                   ItemsSource="{Binding ProfilesView}"
                                   SelectedItem="{Binding SelectedProfile, Mode=TwoWay}"
                                   SelectedValuePath="SchemeId"
-                                  ToolTip="{Binding SelectedProfile.WorkStepName}">
+                                  ToolTip="{Binding SelectedProfile.SchemeName}">
                         <ComboBox.ItemTemplate>
                             <DataTemplate>
                                 <TextBlock Foreground="{DynamicResource AppContentTextBrush}"
-                                           Text="{Binding WorkStepName}"
+                                           Text="{Binding SchemeName}"
                                            TextTrimming="CharacterEllipsis" />
                             </DataTemplate>
                         </ComboBox.ItemTemplate>
@@ -553,7 +553,7 @@ Text="{Binding ElapsedTimeText}" />
                             <TextBlock FontSize="14"
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource AppContentTextBrush}"
-                                       Text="{Binding CurrentWorkStepName}"
+                                       Text="{Binding CurrentBusinessStepName}"
                                        TextTrimming="CharacterEllipsis" />
                             <TextBlock Grid.Column="1"
                                        VerticalAlignment="Center"

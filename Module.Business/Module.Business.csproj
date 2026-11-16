@@ -8,13 +8,13 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Content Include="Business\System.cs" CopyToOutputDirectory="Never" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="..\ControlLibrary\ControlLibrary.csproj" />
     <ProjectReference Include="..\Module.Communication\Module.Communication.csproj" />
     <ProjectReference Include="..\Shared\Shared.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="TestProject" />
   </ItemGroup>
 
   <ItemGroup>

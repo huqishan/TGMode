@@ -16,7 +16,7 @@ using System.Threading.Tasks;
 namespace Module.Business.Services.BusinessOperations;
 
 /// <summary>
-/// 方案执行实例：每次方案执行创建独立实体，持有本次运行的闸门与状态发布能力。
+/// 方案执行实例：每次方案执行创建独立实体，持有本次运行的上下文与状态发布能力。
 /// 编排职责保留在本类，步骤执行统一委托业务执行器完成。
 /// </summary>
 public sealed class SchemeExecutionService
@@ -36,14 +36,14 @@ public sealed class SchemeExecutionService
 
     #region 实例状态
 
-    /// <summary>本次方案运行的闸门（含工位、方案名、取消令牌与日志）。</summary>
-    private readonly ExecutionGate _gate;
+    /// <summary>本次方案运行的上下文（含工位、方案名、取消令牌与日志）。</summary>
+    private readonly BusinessExecutionContext _context;
 
     /// <summary>创建方案执行实例。</summary>
-    /// <param name="gate">本次执行的闸门。</param>
-    private SchemeExecutionService(ExecutionGate gate)
+    /// <param name="context">本次执行的上下文。</param>
+    private SchemeExecutionService(BusinessExecutionContext context)
     {
-        _gate = gate;
+        _context = context;
     }
 
     #endregion
@@ -55,15 +55,14 @@ public sealed class SchemeExecutionService
     {
         string station = StationExecutionHost.NormalizeRequiredText(stationNo);
         string name = StationExecutionHost.NormalizeRequiredText(schemeName);
-        DateTime startTime = DateTime.Now;
         if (string.IsNullOrWhiteSpace(station))
         {
-            return ExecutionResult.CreateFailure("工位编号不能为空。");
+            return ExecutionResult.Failure("工位编号不能为空。");
         }
 
         if (string.IsNullOrWhiteSpace(name))
         {
-            return ExecutionResult.CreateFailure("方案名称不能为空。");
+            return ExecutionResult.Failure("方案名称不能为空。");
         }
 
         PublishTestStatus(station, "准备测试", name, $"准备执行测试方案：{name}");
@@ -72,45 +71,44 @@ public sealed class SchemeExecutionService
         if (scheme is null)
         {
             PublishTestStatus(station, "加载失败", name, loadMessage, false);
-            return ExecutionResult.CreateFailure(loadMessage, name, startTime: startTime, endTime: DateTime.Now);
+            return ExecutionResult.Failure(loadMessage);
         }
 
-        if (!StationExecutionHost.TryStart(station, scheme.SchemeName, ExecutionKind.Scheme, out ExecutionGate gate, out string reason))
+        if (!StationExecutionHost.TryStart(station, scheme.SchemeName, ExecutionKind.Scheme, out BusinessExecutionContext context, out string reason))
         {
             PublishTestStatus(station, "启动失败", name, reason, false);
-            return ExecutionResult.CreateFailure(reason, name, startTime: startTime, endTime: DateTime.Now);
+            return ExecutionResult.Failure(reason);
         }
 
         try
         {
-            SchemeExecutionService execution = new(gate);
+            SchemeExecutionService execution = new(context);
             ExecutionResult result = await StationExecutionHost
-                .GuardAsync(gate, () => execution.RunSchemeAsync(scheme.Clone()))
+                .GuardAsync(context, () => execution.RunSchemeAsync(scheme.Clone()))
                 .ConfigureAwait(false);
             PublishTestStatus(station, ResolveStatusText(result, isSingleStep: false), name, result.Message, result.IsSuccess);
             return result;
         }
         finally
         {
-            StationExecutionHost.Finish(station, gate);
+            StationExecutionHost.Finish(station, context);
         }
     }
 
     /// <summary>按方案与业务标识执行选中的单个业务。</summary>
-    public static async Task<ExecutionResult> ExecuteWorkStepAsync(
+    public static async Task<ExecutionResult> ExecuteBusinessStepAsync(
         string stationNo,
         string schemeId,
-        string workStepId)
+        string businessStepId)
     {
         string station = StationExecutionHost.NormalizeRequiredText(stationNo);
         string normalizedSchemeId = StationExecutionHost.NormalizeRequiredText(schemeId);
-        string normalizedWorkStepId = StationExecutionHost.NormalizeRequiredText(workStepId);
-        DateTime startTime = DateTime.Now;
+        string normalizedBusinessStepId = StationExecutionHost.NormalizeRequiredText(businessStepId);
         if (string.IsNullOrWhiteSpace(station) ||
             string.IsNullOrWhiteSpace(normalizedSchemeId) ||
-            string.IsNullOrWhiteSpace(normalizedWorkStepId))
+            string.IsNullOrWhiteSpace(normalizedBusinessStepId))
         {
-            return ExecutionResult.CreateFailure("工位、方案和业务标识不能为空。");
+            return ExecutionResult.Failure("工位、方案和业务标识不能为空。");
         }
 
         (SchemeProfile? scheme, string loadMessage) = await TryLoadSchemeAsync(normalizedSchemeId, byId: true)
@@ -118,37 +116,37 @@ public sealed class SchemeExecutionService
         if (scheme is null)
         {
             PublishTestStatus(station, "执行失败", string.Empty, loadMessage, false);
-            return ExecutionResult.CreateFailure(loadMessage, startTime: startTime, endTime: DateTime.Now);
+            return ExecutionResult.Failure(loadMessage);
         }
 
-        SchemeWorkStepItem? schemeStep = scheme.Steps.FirstOrDefault(item =>
-            string.Equals(item.Id, normalizedWorkStepId, StringComparison.OrdinalIgnoreCase));
+        SchemeBusinessStepItem? schemeStep = scheme.Steps.FirstOrDefault(item =>
+            string.Equals(item.Id, normalizedBusinessStepId, StringComparison.OrdinalIgnoreCase));
         if (schemeStep is null)
         {
             string message = $"方案 {scheme.SchemeName} 中未找到选中的业务。";
             PublishTestStatus(station, "执行失败", scheme.SchemeName, message, false);
-            return ExecutionResult.CreateFailure(message, scheme.SchemeName, startTime: startTime, endTime: DateTime.Now);
+            return ExecutionResult.Failure(message);
         }
 
-        if (!StationExecutionHost.TryStart(station, scheme.SchemeName, ExecutionKind.Scheme, out ExecutionGate gate, out string reason))
+        if (!StationExecutionHost.TryStart(station, scheme.SchemeName, ExecutionKind.Scheme, out BusinessExecutionContext context, out string reason))
         {
             PublishTestStatus(station, "启动失败", scheme.SchemeName, reason, false);
-            return ExecutionResult.CreateFailure(reason, scheme.SchemeName, startTime: startTime, endTime: DateTime.Now);
+            return ExecutionResult.Failure(reason);
         }
 
-        int workStepIndex = scheme.Steps.IndexOf(schemeStep) + 1;
+        int businessStepIndex = scheme.Steps.IndexOf(schemeStep) + 1;
         try
         {
-            SchemeExecutionService execution = new(gate);
+            SchemeExecutionService execution = new(context);
             ExecutionResult result = await StationExecutionHost
-                .GuardAsync(gate, () => execution.RunSingleWorkStepAsync(scheme, schemeStep, workStepIndex))
+                .GuardAsync(context, () => execution.RunSingleBusinessStepAsync(scheme, schemeStep, businessStepIndex))
                 .ConfigureAwait(false);
             PublishTestStatus(station, ResolveStatusText(result, isSingleStep: true), scheme.SchemeName, result.Message, result.IsSuccess);
             return result;
         }
         finally
         {
-            StationExecutionHost.Finish(station, gate);
+            StationExecutionHost.Finish(station, context);
         }
     }
 
@@ -173,16 +171,16 @@ public sealed class SchemeExecutionService
     /// <summary>获取当前所有正在运行的方案快照。</summary>
     public static IReadOnlyList<SchemeExecutionSnapshot> GetActiveExecutions()
     {
-        return StationExecutionHost.GetActiveGates()
-            .Where(gate => gate.Kind == ExecutionKind.Scheme)
-            .Select(gate => new SchemeExecutionSnapshot(
-                gate.StationName,
-                gate.OwnerName,
-                gate.IsPaused,
-                gate.StartTime,
+        return StationExecutionHost.GetActiveContexts()
+            .Where(context => context.Kind == ExecutionKind.Scheme)
+            .Select(context => new SchemeExecutionSnapshot(
+                context.StationName,
+                context.OwnerName,
+                context.IsPaused,
+                context.StartTime,
                 null,
-                DateTime.Now - gate.StartTime,
-                gate.Logs))
+                DateTime.Now - context.StartTime,
+                Array.Empty<string>()))
             .OrderBy(item => item.StationNo, StringComparer.OrdinalIgnoreCase)
             .ThenBy(item => item.SchemeName, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -195,20 +193,19 @@ public sealed class SchemeExecutionService
     /// <summary>按顺序执行方案中的全部业务，遇失败或取消立即返回。</summary>
     private async Task<ExecutionResult> RunSchemeAsync(SchemeProfile scheme)
     {
-        DateTime startTime = _gate.StartTime;
-        _gate.AddLog($"开始执行方案：{scheme.SchemeName}（工位 {_gate.StationName}）。");
+        _context.AddLog($"开始执行方案：{scheme.SchemeName}（工位 {_context.StationName}）。");
         PublishSchemeStatus("测试中", $"测试方案执行中：{scheme.SchemeName}");
 
         for (int index = 0; index < scheme.Steps.Count; index++)
         {
-            SchemeWorkStepItem schemeStep = scheme.Steps[index];
+            SchemeBusinessStepItem schemeStep = scheme.Steps[index];
             if (!schemeStep.IsStartupEnabled)
             {
-                _gate.AddLog($"跳过业务 {index + 1}：{schemeStep.StepName}（未启用）。");
+                _context.AddLog($"跳过业务 {index + 1}：{schemeStep.DisplayName}（未启用）。");
                 continue;
             }
 
-            ExecutionResult stepResult = await ExecuteWorkStepAsync(scheme, schemeStep, index + 1).ConfigureAwait(false);
+            ExecutionResult stepResult = await ExecuteSingleBusinessStepAsync(scheme, schemeStep, index + 1).ConfigureAwait(false);
             if (!stepResult.IsSuccess)
             {
                 return stepResult;
@@ -216,39 +213,35 @@ public sealed class SchemeExecutionService
         }
 
         string message = $"方案 {scheme.SchemeName} 执行完成。";
-        _gate.AddLog(message);
-        return ExecutionResult.CreateSuccess(
-            message,
-            scheme.SchemeName,
-            logs: _gate.Logs,
-            startTime: startTime,
-            endTime: DateTime.Now);
+        _context.AddLog(message);
+        return ExecutionResult.Success(message);
     }
 
     /// <summary>执行单个业务（单步测试入口）。</summary>
-    private Task<ExecutionResult> RunSingleWorkStepAsync(
+    private Task<ExecutionResult> RunSingleBusinessStepAsync(
         SchemeProfile scheme,
-        SchemeWorkStepItem schemeStep,
-        int workStepIndex)
+        SchemeBusinessStepItem schemeStep,
+        int businessStepIndex)
     {
-        PublishSchemeStatus("单步测试中", $"开始执行业务：{schemeStep.StepName}");
-        return ExecuteWorkStepAsync(scheme, schemeStep, workStepIndex);
+        PublishSchemeStatus("单步测试中", $"开始执行业务：{schemeStep.DisplayName}");
+        return ExecuteSingleBusinessStepAsync(scheme, schemeStep, businessStepIndex);
     }
 
     /// <summary>执行单个业务：委托业务执行器按业务名称加载步骤并执行。</summary>
-    private async Task<ExecutionResult> ExecuteWorkStepAsync(
+    private async Task<ExecutionResult> ExecuteSingleBusinessStepAsync(
         SchemeProfile scheme,
-        SchemeWorkStepItem schemeStep,
-        int workStepIndex)
+        SchemeBusinessStepItem schemeStep,
+        int businessStepIndex)
     {
-        DateTime startTime = DateTime.Now;
-        _gate.AddLog($"开始执行业务 {workStepIndex}：{schemeStep.StepName}。");
-        PublishSchemeStatus("业务执行中", $"正在执行业务 {workStepIndex}：{schemeStep.StepName}");
+        _context.AddLog($"开始执行业务 {businessStepIndex}：{schemeStep.DisplayName}。");
+        PublishSchemeStatus("业务执行中", $"正在执行业务 {businessStepIndex}：{schemeStep.DisplayName}");
+        // 方案内业务间返回值隔离：每个业务开始前清空上下文的数据字典。
+        _context.ResetDatas(Enumerable.Empty<KeyValuePair<string, string>>());
 
-        BusinessExecutionService businessExecution = new(_gate);
+        BusinessExecutionService businessExecution = new(_context);
         businessExecution.StepExecuting += (_, args) => PublishSchemeStatus(
             "步骤执行中",
-            $"正在执行步骤 {workStepIndex}.{args.StepIndex}：{args.Operation.Summary}");
+            $"正在执行步骤 {businessStepIndex}.{args.StepIndex}：{args.Operation.Summary}");
         businessExecution.StepExecuted += (_, args) =>
         {
             if (args.IsSuccess == false)
@@ -258,28 +251,17 @@ public sealed class SchemeExecutionService
         };
 
         ExecutionResult result = await businessExecution
-            .ExecuteAsync(schemeStep.StepType, ToParameterDictionary(schemeStep))
+            .ExecuteAsync(schemeStep.BusinessName, ToParameterDictionary(schemeStep))
             .ConfigureAwait(false);
         if (!result.IsSuccess)
         {
-            _gate.AddLog(result.Message);
-            return ExecutionResult.CreateFailure(
-                result.Message,
-                scheme.SchemeName,
-                logs: _gate.Logs,
-                startTime: startTime,
-                endTime: DateTime.Now);
+            _context.AddLog(result.Message);
+            return ExecutionResult.Failure(result.Message);
         }
 
-        string message = $"业务 {workStepIndex} 执行完成：{schemeStep.StepName}。";
-        _gate.AddLog(message);
-        return ExecutionResult.CreateSuccess(
-            message,
-            scheme.SchemeName,
-            result.Result,
-            _gate.Logs,
-            startTime,
-            DateTime.Now);
+        string message = $"业务 {businessStepIndex} 执行完成：{schemeStep.DisplayName}。";
+        _context.AddLog(message);
+        return ExecutionResult.Success(message);
     }
 
     #endregion
@@ -312,10 +294,10 @@ public sealed class SchemeExecutionService
     }
 
     /// <summary>将方案业务的输入参数转换为业务参数字典。</summary>
-    private static Dictionary<string, string> ToParameterDictionary(SchemeWorkStepItem schemeStep)
+    private static Dictionary<string, string> ToParameterDictionary(SchemeBusinessStepItem schemeStep)
     {
         Dictionary<string, string> parameters = new(StringComparer.OrdinalIgnoreCase);
-        foreach (SchemeWorkStepParameterItem parameter in schemeStep.InputParameters)
+        foreach (SchemeBusinessStepParameterItem parameter in schemeStep.InputParameters)
         {
             string name = parameter.Name?.Trim() ?? string.Empty;
             if (!string.IsNullOrWhiteSpace(name) && !parameters.ContainsKey(name))
@@ -335,10 +317,6 @@ public sealed class SchemeExecutionService
             return isSingleStep ? "单步测试通过" : "测试通过";
         }
 
-        if (result.IsCanceled)
-        {
-            return isSingleStep ? "单步测试已停止" : "已停止";
-        }
 
         return isSingleStep ? "单步测试失败" : "测试失败";
     }
@@ -346,7 +324,7 @@ public sealed class SchemeExecutionService
     /// <summary>发布当前实例的方案级执行状态。</summary>
     private void PublishSchemeStatus(string testStatus, string message, bool? isSuccess = null)
     {
-        PublishTestStatus(_gate.StationName, testStatus, _gate.OwnerName, message, isSuccess);
+        PublishTestStatus(_context.StationName, testStatus, _context.OwnerName, message, isSuccess);
     }
 
     /// <summary>向事件聚合器发布统一的测试状态消息。</summary>

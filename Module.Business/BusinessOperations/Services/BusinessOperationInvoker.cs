@@ -1,3 +1,4 @@
+using Module.Business.Business;
 using Shared.Abstractions.ICommunication;
 using Shared.Infrastructure.Events;
 using Shared.Infrastructure.Communication;
@@ -54,43 +55,65 @@ public static class BusinessOperationInvoker
     }
 
     /// <summary>
-    /// 调用指定业务方法。
+    /// 调用指定业务方法（脱离执行链的独立调用，如测试）。
     /// </summary>
     /// <param name="deviceId">设备唯一标识。</param>
     /// <param name="operationId">业务方法唯一标识。</param>
     /// <param name="parameters">步骤配置中的参数值，键为业务方法参数名。</param>
-    /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>业务方法调用结果。</returns>
     public static async Task<BusinessOperationInvocationResult> InvokeAsync(
         string deviceId,
         string operationId,
-        IReadOnlyDictionary<string, string> parameters,
-        CancellationToken cancellationToken = default)
+        IReadOnlyDictionary<string, string> parameters)
     {
-        return await InvokeAsync(deviceId, operationId, parameters, null, cancellationToken)
+        return await InvokeAsync(deviceId, operationId, parameters, null, null)
             .ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// 调用指定业务方法（脱离执行链的独立调用，如测试）。
+    /// </summary>
     public static async Task<BusinessOperationInvocationResult> InvokeAsync(
         string deviceId,
         string operationId,
         IReadOnlyDictionary<string, string> parameters,
+        string? operationObjectName)
+    {
+        return await InvokeAsync(deviceId, operationId, parameters, operationObjectName, null)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 调用指定业务方法：每次调用创建业务实例（构造注入执行上下文），方法返回 bool 表示执行结果，
+    /// 业务输出通过基类实例的返回值集合收集，调用失败时仍携带已输出的部分数据。
+    /// </summary>
+    /// <param name="deviceId">设备唯一标识。</param>
+    /// <param name="operationId">业务方法唯一标识。</param>
+    /// <param name="parameters">步骤配置中的参数值，键为业务方法参数名。</param>
+    /// <param name="operationObjectName">操作对象名称，用于解析当前通信对象。</param>
+    /// <param name="context">业务方法执行上下文；为空时使用脱离执行链的独立上下文；取消令牌统一取自该上下文。</param>
+    /// <returns>业务方法调用结果。</returns>
+    internal static async Task<BusinessOperationInvocationResult> InvokeAsync(
+        string deviceId,
+        string operationId,
+        IReadOnlyDictionary<string, string> parameters,
         string? operationObjectName,
-        CancellationToken cancellationToken = default)
+        BusinessExecutionContext? context)
     {
         BusinessOperationRegistration? registration = BusinessOperationCatalog.FindRegistration(deviceId, operationId);
         if (registration is null)
         {
             return BusinessOperationInvocationResult.Failure(
-                $"Business operation '{deviceId}.{operationId}' was not found.");
+                $"Business operation '{deviceId}.{operationId}' was not found.",
+                null);
         }
 
+        BusinessExecutionContext operationContext = context ?? new BusinessExecutionContext();
+        object? target = null;
         try
         {
-            object? target = registration.Method.IsStatic
-                ? null
-                : CreateTarget(registration.DeclaringType);
-            object?[] args = BuildArguments(registration, parameters, operationObjectName, cancellationToken);
+            target = CreateTarget(registration.DeclaringType, operationContext);
+            object?[] args = BuildArguments(registration, parameters, operationObjectName, operationContext);
             object? value = registration.Method.Invoke(target, args);
             if (value is Task task)
             {
@@ -100,7 +123,9 @@ public static class BusinessOperationInvoker
                     : null;
             }
 
-            return BusinessOperationInvocationResult.Success(value);
+            bool businessResult = value is bool matched && matched;
+            string? errorMessage = target is BusinessOperationBase businessTarget ? businessTarget.ErrorMessage : null;
+            return BusinessOperationInvocationResult.Success(businessResult, errorMessage);
         }
         catch (TargetInvocationException ex) when (ex.InnerException is not null)
         {
@@ -109,7 +134,8 @@ public static class BusinessOperationInvoker
         }
         catch (Exception ex)
         {
-            return BusinessOperationInvocationResult.Failure(ex.Message, ex);
+            string? errorMessage = target is BusinessOperationBase businessTarget ? businessTarget.ErrorMessage : null;
+            return BusinessOperationInvocationResult.Failure(ex.Message, errorMessage);
         }
     }
 
@@ -143,45 +169,47 @@ public static class BusinessOperationInvoker
     #region 实例创建
 
     /// <summary>
-    /// 创建业务类型实例，优先使用容器中已注册的实例。
+    /// 创建业务类型实例：每次调用通过无参构造新建（业务类无需声明构造函数），
+    /// 随后注入执行上下文并按公共可写属性注入解析到的依赖；
+    /// 不支持复用容器中已注册的实例，避免跨执行共享状态。
     /// </summary>
     /// <param name="type">业务类型。</param>
+    /// <param name="context">当前业务方法执行上下文。</param>
     /// <returns>业务类型实例。</returns>
-    private static object CreateTarget(Type type)
+    private static object CreateTarget(Type type, BusinessExecutionContext context)
     {
-        object? registeredInstance = _serviceResolver?.Invoke(type);
-        if (registeredInstance is not null)
+        object target = Activator.CreateInstance(type)
+            ?? throw new InvalidOperationException(
+                $"Cannot create business type '{type.FullName}': no parameterless constructor was found.");
+
+        if (target is BusinessOperationBase businessTarget)
         {
-            return registeredInstance;
+            businessTarget.AttachContext(context);
+            InjectProperties(target);
         }
 
-        foreach (ConstructorInfo constructor in type
-                     .GetConstructors()
-                     .OrderByDescending(constructor => constructor.GetParameters().Length))
-        {
-            ParameterInfo[] parameters = constructor.GetParameters();
-            object?[] args = new object?[parameters.Length];
-            bool canCreate = true;
-            for (int index = 0; index < parameters.Length; index++)
-            {
-                object? dependency = _serviceResolver?.Invoke(parameters[index].ParameterType);
-                if (dependency is null)
-                {
-                    canCreate = false;
-                    break;
-                }
+        return target;
+    }
 
-                args[index] = dependency;
+    /// <summary>按公共可写属性注入服务解析到的依赖；解析不到的属性保持 null。</summary>
+    /// <param name="target">业务类型实例。</param>
+    private static void InjectProperties(object target)
+    {
+        foreach (PropertyInfo property in target
+                     .GetType()
+                     .GetProperties(BindingFlags.Public | BindingFlags.Instance))
+        {
+            if (!property.CanWrite)
+            {
+                continue;
             }
 
-            if (canCreate)
+            object? dependency = _serviceResolver?.Invoke(property.PropertyType);
+            if (dependency is not null)
             {
-                return constructor.Invoke(args);
+                property.SetValue(target, dependency);
             }
         }
-
-        return Activator.CreateInstance(type)
-               ?? throw new InvalidOperationException($"Cannot create business type '{type.FullName}'.");
     }
 
     #endregion
@@ -193,13 +221,13 @@ public static class BusinessOperationInvoker
     /// </summary>
     /// <param name="registration">业务方法注册信息。</param>
     /// <param name="values">步骤配置中的参数值。</param>
-    /// <param name="cancellationToken">取消令牌。</param>
+    /// <param name="context">当前业务方法执行上下文；取消令牌从该上下文获取。</param>
     /// <returns>按方法签名顺序排列的参数数组。</returns>
     private static object?[] BuildArguments(
         BusinessOperationRegistration registration,
         IReadOnlyDictionary<string, string> values,
         string? operationObjectName,
-        CancellationToken cancellationToken)
+        BusinessExecutionContext context)
     {
         Dictionary<string, BusinessParameterDescriptor> descriptorByName = registration.Descriptor.Parameters
             .GroupBy(parameter => parameter.Name, StringComparer.OrdinalIgnoreCase)
@@ -216,7 +244,7 @@ public static class BusinessOperationInvoker
             ParameterInfo parameter = methodParameters[index];
             if (parameter.ParameterType == typeof(CancellationToken))
             {
-                args[index] = cancellationToken;
+                args[index] = context.CancellationToken;
                 continue;
             }
 

@@ -6,20 +6,23 @@ namespace ControlLibrary.Controls.TestDataTable.Models;
 
 public sealed class TestDataDisplayItem : INotifyPropertyChanged
 {
-    private string _workStep = string.Empty;
+    private string _businessName = string.Empty;
     private string _name = string.Empty;
     private string _testValue = string.Empty;
     private string _judgmentCondition = string.Empty;
     private string _result = string.Empty;
-    private string _workStepElapsedTime = string.Empty;
+    private string _businessStepElapsedTime = string.Empty;
     private bool _isCurrent;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public string WorkStep
+    /// <summary>
+    /// 所属业务的名称（业务步骤匹配键）。
+    /// </summary>
+    public string BusinessName
     {
-        get => _workStep;
-        set => SetField(ref _workStep, value ?? string.Empty);
+        get => _businessName;
+        set => SetField(ref _businessName, value ?? string.Empty);
     }
 
     public string Name
@@ -46,10 +49,10 @@ public sealed class TestDataDisplayItem : INotifyPropertyChanged
         set => SetField(ref _result, value ?? string.Empty);
     }
 
-    public string WorkStepElapsedTime
+    public string BusinessStepElapsedTime
     {
-        get => _workStepElapsedTime;
-        set => SetField(ref _workStepElapsedTime, value ?? string.Empty);
+        get => _businessStepElapsedTime;
+        set => SetField(ref _businessStepElapsedTime, value ?? string.Empty);
     }
 
     public bool IsCurrent

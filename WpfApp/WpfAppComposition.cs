@@ -12,13 +12,13 @@ using Module.User.Features.Authentication.Services;
 using Module.User.Services;
 using Shared.Infrastructure.DependencyInjection;
 using Shared.Infrastructure.Events;
+using Shared.Infrastructure.Logging;
 using System;
 using System.Linq;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using WpfApp.Infrastructure;
-using BusinessSystem = Module.Business.Business.System;
 
 namespace WpfApp;
 
@@ -42,7 +42,7 @@ internal static class WpfAppComposition
     public static void Initialize(ILifetimeScope scope)
     {
         IEventAggregator eventAggregator = scope.Resolve<IEventAggregator>();
-        BusinessSystem.ConfigureEventAggregator(eventAggregator);
+        Log.Configure(eventAggregator);
         BusinessOperationInvoker.ConfigureServiceResolver(type => scope.ResolveOptional(type));
         BusinessOperationCatalog.Refresh();
 

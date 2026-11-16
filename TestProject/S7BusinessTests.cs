@@ -1,7 +1,9 @@
 using Module.Business.Business;
+using Module.Business.Services.BusinessOperations;
 using Shared.Abstractions.Enum;
 using Shared.Abstractions.ICommunication;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace TestProject;
 
@@ -9,11 +11,14 @@ namespace TestProject;
 public sealed class S7BusinessTests
 {
     [Test]
-    public async Task WaitAddressUntil_WhenReadValueMatches_ReturnsTrue()
+    public void WaitAddressUntil_WhenReadValueMatches_ReturnsTrue()
     {
         FakePlcCommunication plcCommunication = new("5");
+        BusinessExecutionContext context = new();
+        S7Business business = new();
+        business.AttachContext(context);
 
-        bool result = await S7Business.WaitAddressUntil(
+        bool result = business.WaitAddressUntil(
             plcCommunication,
             "D100",
             "Decimal",
@@ -23,15 +28,22 @@ public sealed class S7BusinessTests
             1,
             CancellationToken.None);
 
-        Assert.That(result, Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.True);
+            Assert.That(context.Datas["matched"], Is.EqualTo("True"));
+        });
     }
 
     [Test]
-    public async Task WaitAddressUntil_WhenReadValueDoesNotMatch_ReturnsFalseAfterTimeout()
+    public void WaitAddressUntil_WhenReadValueDoesNotMatch_ReturnsFalseAfterTimeout()
     {
         FakePlcCommunication plcCommunication = new("1");
+        BusinessExecutionContext context = new();
+        S7Business business = new();
+        business.AttachContext(context);
 
-        bool result = await S7Business.WaitAddressUntil(
+        bool result = business.WaitAddressUntil(
             plcCommunication,
             "D100",
             "Decimal",
@@ -41,7 +53,12 @@ public sealed class S7BusinessTests
             1,
             CancellationToken.None);
 
-        Assert.That(result, Is.False);
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.False);
+            Assert.That(business.ErrorMessage, Does.Contain("超时"));
+            Assert.That(context.Datas["matched"], Is.EqualTo("False"));
+        });
     }
 
     private sealed class FakePlcCommunication : IPlcCommunication

@@ -14,6 +14,7 @@ public class SchemeService : ModuleService
     {
         _EventAggregator = eventAggregator;
         SchemeExecutionService.ConfigureEventAggregator(eventAggregator);
+        BusinessExecutionService.ConfigureEventAggregator(eventAggregator);
         BusinessExecutionService.ConfigureMediator(mediator);
         _EventAggregator.GetEvent<ShemeExecutionMessage>().Subscribe(ShemeExecutionHandle);
     }

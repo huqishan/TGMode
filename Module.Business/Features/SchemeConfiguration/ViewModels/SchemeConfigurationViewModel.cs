@@ -43,13 +43,13 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
 
     private SchemeConfigurationCatalog _catalog = SchemeConfigurationStore.LoadCatalog();
     private DateTime _lastCreateOrCopyCommandAt = DateTime.MinValue;
-    private bool _isWorkStepParameterDrawerOpen;
-    private bool _isBatchWorkStepDrawerOpen;
-    private string _batchWorkStepSearchText = string.Empty;
-    private SchemeWorkStepItem? _editingSchemeWorkStep;
-    private SchemeWorkStepItem? _originalSchemeWorkStep;
-    private bool _isNewSchemeWorkStep;
-    private readonly ObservableCollection<BusinessProfile> _workStepProfiles = BusinessConfigurationStore.Load();
+    private bool _isBusinessStepParameterDrawerOpen;
+    private bool _isBatchBusinessStepDrawerOpen;
+    private string _batchBusinessStepSearchText = string.Empty;
+    private SchemeBusinessStepItem? _editingSchemeBusinessStep;
+    private SchemeBusinessStepItem? _originalSchemeBusinessStep;
+    private bool _isNewSchemeBusinessStep;
+    private readonly ObservableCollection<BusinessProfile> _businessProfiles = BusinessConfigurationStore.Load();
 
     #endregion
 
@@ -65,18 +65,18 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
     /// <summary>
     /// 业务配置中已有的业务名称集合，供方案业务类型下拉选择。
     /// </summary>
-    public ObservableCollection<string> WorkStepTypes { get; } = new(
+    public ObservableCollection<string> BusinessNameOptions { get; } = new(
         BusinessConfigurationStore.Load()
-            .Select(workStep => workStep.Name)
+            .Select(businessProfile => businessProfile.Name)
             .Where(name => !string.IsNullOrWhiteSpace(name))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(name => name));
 
     /// <summary>当前内置业务中类型为“业务值”的输入参数。</summary>
-    public ObservableCollection<SchemeWorkStepParameterItem> WorkStepInputParameters { get; } = new();
+    public ObservableCollection<SchemeBusinessStepParameterItem> BusinessStepInputParameters { get; } = new();
 
     /// <summary>当前内置业务中勾选显示到界面的返回参数。</summary>
-    public ObservableCollection<SchemeWorkStepParameterItem> WorkStepReturnParameters { get; } = new();
+    public ObservableCollection<SchemeBusinessStepParameterItem> BusinessStepReturnParameters { get; } = new();
 
     /// <summary>返回参数判断符号固定集合。</summary>
     public ObservableCollection<string> JudgeOperators { get; } = new()
@@ -98,18 +98,18 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
     /// <summary>
     /// 根据内置业务名称刷新抽屉中的输入参数和返回参数展示。
     /// </summary>
-    public void SelectBuiltInWorkStep(string workStepName)
+    public void SelectBusinessProfile(string businessName)
     {
-        WorkStepInputParameters.Clear();
-        WorkStepReturnParameters.Clear();
-        BusinessProfile? workStep = _workStepProfiles.FirstOrDefault(item =>
-            string.Equals(item.Name, workStepName, StringComparison.OrdinalIgnoreCase));
-        if (workStep is null)
+        BusinessStepInputParameters.Clear();
+        BusinessStepReturnParameters.Clear();
+        BusinessProfile? businessProfile = _businessProfiles.FirstOrDefault(item =>
+            string.Equals(item.Name, businessName, StringComparison.OrdinalIgnoreCase));
+        if (businessProfile is null)
         {
             return;
         }
 
-        foreach (InputParameter parameter in workStep.Operations
+        foreach (InputParameter parameter in businessProfile.Operations
                      .SelectMany(operation => operation.Parameters)
                      .Where(parameter => string.Equals(parameter.ParameterType?.Trim(), "业务值", StringComparison.Ordinal))
                      // 同一内置业务的多个步骤可能引用同名业务值，界面只保留首次出现项。
@@ -117,14 +117,14 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
                          parameter => parameter.Value?.Trim() ?? string.Empty,
                          StringComparer.OrdinalIgnoreCase))
         {
-            WorkStepInputParameters.Add(new SchemeWorkStepParameterItem
+            BusinessStepInputParameters.Add(new SchemeBusinessStepParameterItem
             {
                 Name = parameter.Value,
                 Value = parameter.ParameterName
             });
         }
 
-        foreach ((WorkStepOperation operation, ReturnValue returnValue) in workStep.Operations
+        foreach ((WorkStepOperation operation, ReturnValue returnValue) in businessProfile.Operations
                      .SelectMany(operation => operation.ReturnValues
                          .Where(returnValue => returnValue.IsShowView)
                          .Select(returnValue => (operation, returnValue)))
@@ -138,7 +138,7 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
             string returnValueName = string.IsNullOrWhiteSpace(operation.ReturnValue)
                 ? returnValue.ReturnParameterName
                 : $"{operation.ReturnValue}_{returnValue.ReturnParameterName}";
-            WorkStepReturnParameters.Add(new SchemeWorkStepParameterItem
+            BusinessStepReturnParameters.Add(new SchemeBusinessStepParameterItem
             {
                 Name = returnValueName,
                 Value = returnValueName,
@@ -150,59 +150,59 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
     /// <summary>
     /// 切换内置业务并合并参数；新业务中不存在的旧参数继续保留，但标记为不使用。
     /// </summary>
-    public void SwitchBuiltInWorkStep(string workStepName)
+    public void SwitchBusinessProfile(string businessName)
     {
-        List<SchemeWorkStepParameterItem> previousInputParameters = WorkStepInputParameters
+        List<SchemeBusinessStepParameterItem> previousInputParameters = BusinessStepInputParameters
             .Select(parameter => parameter.Clone())
             .ToList();
-        List<SchemeWorkStepParameterItem> previousReturnParameters = WorkStepReturnParameters
+        List<SchemeBusinessStepParameterItem> previousReturnParameters = BusinessStepReturnParameters
             .Select(parameter => parameter.Clone())
             .ToList();
 
-        SelectBuiltInWorkStep(workStepName);
+        SelectBusinessProfile(businessName);
 
         HashSet<string> currentInputNames = new(
-            WorkStepInputParameters.Select(parameter => parameter.Name?.Trim() ?? string.Empty),
+            BusinessStepInputParameters.Select(parameter => parameter.Name?.Trim() ?? string.Empty),
             StringComparer.OrdinalIgnoreCase);
-        for (int index = 0; index < WorkStepInputParameters.Count; index++)
+        for (int index = 0; index < BusinessStepInputParameters.Count; index++)
         {
-            string parameterName = WorkStepInputParameters[index].Name?.Trim() ?? string.Empty;
-            SchemeWorkStepParameterItem? previousParameter = previousInputParameters.FirstOrDefault(parameter =>
+            string parameterName = BusinessStepInputParameters[index].Name?.Trim() ?? string.Empty;
+            SchemeBusinessStepParameterItem? previousParameter = previousInputParameters.FirstOrDefault(parameter =>
                 string.Equals(parameter.Name?.Trim(), parameterName, StringComparison.OrdinalIgnoreCase));
             if (previousParameter is not null)
             {
                 previousParameter.IsUsed = true;
-                WorkStepInputParameters[index] = previousParameter;
+                BusinessStepInputParameters[index] = previousParameter;
             }
         }
 
-        foreach (SchemeWorkStepParameterItem legacyParameter in previousInputParameters.Where(parameter =>
+        foreach (SchemeBusinessStepParameterItem legacyParameter in previousInputParameters.Where(parameter =>
                      !currentInputNames.Contains(parameter.Name?.Trim() ?? string.Empty)))
         {
             legacyParameter.IsUsed = false;
-            WorkStepInputParameters.Add(legacyParameter);
+            BusinessStepInputParameters.Add(legacyParameter);
         }
 
         HashSet<string> currentReturnNames = new(
-            WorkStepReturnParameters.Select(parameter => parameter.Value?.Trim() ?? string.Empty),
+            BusinessStepReturnParameters.Select(parameter => parameter.Value?.Trim() ?? string.Empty),
             StringComparer.OrdinalIgnoreCase);
-        for (int index = 0; index < WorkStepReturnParameters.Count; index++)
+        for (int index = 0; index < BusinessStepReturnParameters.Count; index++)
         {
-            string returnValueName = WorkStepReturnParameters[index].Value?.Trim() ?? string.Empty;
-            SchemeWorkStepParameterItem? previousParameter = previousReturnParameters.FirstOrDefault(parameter =>
+            string returnValueName = BusinessStepReturnParameters[index].Value?.Trim() ?? string.Empty;
+            SchemeBusinessStepParameterItem? previousParameter = previousReturnParameters.FirstOrDefault(parameter =>
                 string.Equals(parameter.Value?.Trim(), returnValueName, StringComparison.OrdinalIgnoreCase));
             if (previousParameter is not null)
             {
                 previousParameter.IsUsed = true;
-                WorkStepReturnParameters[index] = previousParameter;
+                BusinessStepReturnParameters[index] = previousParameter;
             }
         }
 
-        foreach (SchemeWorkStepParameterItem legacyParameter in previousReturnParameters.Where(parameter =>
+        foreach (SchemeBusinessStepParameterItem legacyParameter in previousReturnParameters.Where(parameter =>
                      !currentReturnNames.Contains(parameter.Value?.Trim() ?? string.Empty)))
         {
             legacyParameter.IsUsed = false;
-            WorkStepReturnParameters.Add(legacyParameter);
+            BusinessStepReturnParameters.Add(legacyParameter);
         }
     }
 
@@ -211,39 +211,39 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
     /// <summary>
     /// 批量业务抽屉中经过名称筛选的内置业务视图。
     /// </summary>
-    public ICollectionView BatchWorkStepsView { get; private set; } = null!;
+    public ICollectionView BatchBusinessStepsView { get; private set; } = null!;
 
-    public string CurrentSchemeStepName => SelectedSchemeStep?.StepName ?? string.Empty;
+    public string CurrentSchemeStepName => SelectedSchemeStep?.DisplayName ?? string.Empty;
 
     /// <summary>
     /// 是否显示方案业务参数配置抽屉。
     /// </summary>
-    public bool IsWorkStepParameterDrawerOpen
+    public bool IsBusinessStepParameterDrawerOpen
     {
-        get => _isWorkStepParameterDrawerOpen;
-        private set => SetField(ref _isWorkStepParameterDrawerOpen, value);
+        get => _isBusinessStepParameterDrawerOpen;
+        private set => SetField(ref _isBusinessStepParameterDrawerOpen, value);
     }
 
     /// <summary>
     /// 是否显示批量业务浏览抽屉。
     /// </summary>
-    public bool IsBatchWorkStepDrawerOpen
+    public bool IsBatchBusinessStepDrawerOpen
     {
-        get => _isBatchWorkStepDrawerOpen;
-        private set => SetField(ref _isBatchWorkStepDrawerOpen, value);
+        get => _isBatchBusinessStepDrawerOpen;
+        private set => SetField(ref _isBatchBusinessStepDrawerOpen, value);
     }
 
     /// <summary>
     /// 批量业务抽屉中的名称筛选文本。
     /// </summary>
-    public string BatchWorkStepSearchText
+    public string BatchBusinessStepSearchText
     {
-        get => _batchWorkStepSearchText;
+        get => _batchBusinessStepSearchText;
         set
         {
-            if (SetField(ref _batchWorkStepSearchText, value ?? string.Empty))
+            if (SetField(ref _batchBusinessStepSearchText, value ?? string.Empty))
             {
-                BatchWorkStepsView.Refresh();
+                BatchBusinessStepsView.Refresh();
             }
         }
     }
@@ -251,10 +251,10 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
     /// <summary>
     /// 抽屉中正在编辑的业务副本；保存前不会修改方案集合。
     /// </summary>
-    public SchemeWorkStepItem? EditingSchemeWorkStep
+    public SchemeBusinessStepItem? EditingSchemeBusinessStep
     {
-        get => _editingSchemeWorkStep;
-        private set => SetField(ref _editingSchemeWorkStep, value);
+        get => _editingSchemeBusinessStep;
+        private set => SetField(ref _editingSchemeBusinessStep, value);
     }
 
     #endregion
@@ -324,12 +324,12 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
 
     #region 当前方案业务
 
-    private SchemeWorkStepItem? _selectedSchemeStep;
+    private SchemeBusinessStepItem? _selectedSchemeStep;
 
     /// <summary>
     /// 当前方案业务。
     /// </summary>
-    public SchemeWorkStepItem? SelectedSchemeStep
+    public SchemeBusinessStepItem? SelectedSchemeStep
     {
         get => _selectedSchemeStep;
         set
@@ -355,72 +355,72 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
 
             // 表格选中业务切换时先生成最新默认参数，再按参数名称合并方案业务已保存的数据。
             // 已存在的名称保留实例值，仅补充内置业务后来新增的参数名称。
-            WorkStepInputParameters.Clear();
-            WorkStepReturnParameters.Clear();
+            BusinessStepInputParameters.Clear();
+            BusinessStepReturnParameters.Clear();
             if (_selectedSchemeStep is not null)
             {
                 // 每次切换方案业务都重新加载业务配置，确保参数结构来自当前最新内置业务。
-                RefreshBuiltInWorkSteps();
-                SelectBuiltInWorkStep(_selectedSchemeStep.StepType);
+                RefreshBusinessProfiles();
+                SelectBusinessProfile(_selectedSchemeStep.BusinessName);
                 if (_selectedSchemeStep.InputParameters.Count > 0)
                 {
-                    List<SchemeWorkStepParameterItem> savedInputParameters = _selectedSchemeStep.InputParameters
+                    List<SchemeBusinessStepParameterItem> savedInputParameters = _selectedSchemeStep.InputParameters
                         .DistinctBy(
                             parameter => parameter.Name?.Trim() ?? string.Empty,
                             StringComparer.OrdinalIgnoreCase)
                         .ToList();
                     HashSet<string> defaultInputNames = new(
-                        WorkStepInputParameters.Select(parameter => parameter.Name?.Trim() ?? string.Empty),
+                        BusinessStepInputParameters.Select(parameter => parameter.Name?.Trim() ?? string.Empty),
                         StringComparer.OrdinalIgnoreCase);
 
-                    for (int index = 0; index < WorkStepInputParameters.Count; index++)
+                    for (int index = 0; index < BusinessStepInputParameters.Count; index++)
                     {
-                        string parameterName = WorkStepInputParameters[index].Name?.Trim() ?? string.Empty;
-                        SchemeWorkStepParameterItem? savedParameter = savedInputParameters.FirstOrDefault(parameter =>
+                        string parameterName = BusinessStepInputParameters[index].Name?.Trim() ?? string.Empty;
+                        SchemeBusinessStepParameterItem? savedParameter = savedInputParameters.FirstOrDefault(parameter =>
                             string.Equals(parameter.Name?.Trim(), parameterName, StringComparison.OrdinalIgnoreCase));
                         if (savedParameter is not null)
                         {
                             savedParameter.IsUsed = true;
-                            WorkStepInputParameters[index] = savedParameter.Clone();
+                            BusinessStepInputParameters[index] = savedParameter.Clone();
                         }
                     }
 
-                    foreach (SchemeWorkStepParameterItem savedParameter in savedInputParameters.Where(parameter =>
+                    foreach (SchemeBusinessStepParameterItem savedParameter in savedInputParameters.Where(parameter =>
                                  !defaultInputNames.Contains(parameter.Name?.Trim() ?? string.Empty)))
                     {
                         savedParameter.IsUsed = false;
-                        WorkStepInputParameters.Add(savedParameter.Clone());
+                        BusinessStepInputParameters.Add(savedParameter.Clone());
                     }
                 }
 
                 if (_selectedSchemeStep.ReturnParameters.Count > 0)
                 {
-                    List<SchemeWorkStepParameterItem> savedReturnParameters = _selectedSchemeStep.ReturnParameters
+                    List<SchemeBusinessStepParameterItem> savedReturnParameters = _selectedSchemeStep.ReturnParameters
                         .DistinctBy(
                             parameter => parameter.Value?.Trim() ?? string.Empty,
                             StringComparer.OrdinalIgnoreCase)
                         .ToList();
                     HashSet<string> defaultReturnNames = new(
-                        WorkStepReturnParameters.Select(parameter => parameter.Value?.Trim() ?? string.Empty),
+                        BusinessStepReturnParameters.Select(parameter => parameter.Value?.Trim() ?? string.Empty),
                         StringComparer.OrdinalIgnoreCase);
 
-                    for (int index = 0; index < WorkStepReturnParameters.Count; index++)
+                    for (int index = 0; index < BusinessStepReturnParameters.Count; index++)
                     {
-                        string returnValueName = WorkStepReturnParameters[index].Value?.Trim() ?? string.Empty;
-                        SchemeWorkStepParameterItem? savedParameter = savedReturnParameters.FirstOrDefault(parameter =>
+                        string returnValueName = BusinessStepReturnParameters[index].Value?.Trim() ?? string.Empty;
+                        SchemeBusinessStepParameterItem? savedParameter = savedReturnParameters.FirstOrDefault(parameter =>
                             string.Equals(parameter.Value?.Trim(), returnValueName, StringComparison.OrdinalIgnoreCase));
                         if (savedParameter is not null)
                         {
                             savedParameter.IsUsed = true;
-                            WorkStepReturnParameters[index] = savedParameter.Clone();
+                            BusinessStepReturnParameters[index] = savedParameter.Clone();
                         }
                     }
 
-                    foreach (SchemeWorkStepParameterItem savedParameter in savedReturnParameters.Where(parameter =>
+                    foreach (SchemeBusinessStepParameterItem savedParameter in savedReturnParameters.Where(parameter =>
                                  !defaultReturnNames.Contains(parameter.Value?.Trim() ?? string.Empty)))
                     {
                         savedParameter.IsUsed = false;
-                        WorkStepReturnParameters.Add(savedParameter.Clone());
+                        BusinessStepReturnParameters.Add(savedParameter.Clone());
                     }
                 }
             }
@@ -484,7 +484,7 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
                 return;
             }
 
-            foreach (SchemeWorkStepItem step in SelectedScheme.Steps
+            foreach (SchemeBusinessStepItem step in SelectedScheme.Steps
                          .Where(step => step.IsStartupEnabled != value)
                          .ToList())
             {
@@ -538,37 +538,37 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
     /// <summary>
     /// 向当前方案新增一个业务。
     /// </summary>
-    public ICommand AddWorkStepToSchemeCommand { get; private set; } = null!;
+    public ICommand AddBusinessStepToSchemeCommand { get; private set; } = null!;
 
     /// <summary>
     /// 打开批量业务浏览抽屉。
     /// </summary>
-    public ICommand OpenBatchWorkStepDrawerCommand { get; private set; } = null!;
+    public ICommand OpenBatchBusinessStepDrawerCommand { get; private set; } = null!;
 
     /// <summary>
     /// 关闭批量业务浏览抽屉。
     /// </summary>
-    public ICommand CloseBatchWorkStepDrawerCommand { get; private set; } = null!;
+    public ICommand CloseBatchBusinessStepDrawerCommand { get; private set; } = null!;
 
     /// <summary>
     /// 从当前方案移除选中的业务。
     /// </summary>
-    public ICommand RemoveWorkStepFromSchemeCommand { get; private set; } = null!;
+    public ICommand RemoveBusinessStepFromSchemeCommand { get; private set; } = null!;
 
     /// <summary>
     /// 打开当前方案业务的参数配置抽屉。
     /// </summary>
-    public ICommand OpenWorkStepParameterDrawerCommand { get; private set; } = null!;
+    public ICommand OpenBusinessStepParameterDrawerCommand { get; private set; } = null!;
 
     /// <summary>
     /// 关闭方案业务参数配置抽屉。
     /// </summary>
-    public ICommand CloseWorkStepParameterDrawerCommand { get; private set; } = null!;
+    public ICommand CloseBusinessStepParameterDrawerCommand { get; private set; } = null!;
 
     /// <summary>
     /// 保存业务编辑副本，并在新建时插入方案集合。
     /// </summary>
-    public ICommand SaveWorkStepParameterDrawerCommand { get; private set; } = null!;
+    public ICommand SaveBusinessStepParameterDrawerCommand { get; private set; } = null!;
 
     /// <summary>
     /// 清理当前业务中已经标记为不使用的输入参数和返回参数。
@@ -609,12 +609,12 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
     /// </summary>
     private void SelectedSchemeStep_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(SchemeWorkStepItem.StepName))
+        if (e.PropertyName is nameof(SchemeBusinessStepItem.DisplayName))
         {
             OnPropertyChanged(nameof(CurrentSchemeStepName));
         }
 
-        if (e.PropertyName is nameof(SchemeWorkStepItem.IsStartupEnabled))
+        if (e.PropertyName is nameof(SchemeBusinessStepItem.IsStartupEnabled))
         {
             OnPropertyChanged(nameof(AreAllSchemeStepsStartupEnabled));
         }
@@ -649,10 +649,10 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
         SchemesView = CollectionViewSource.GetDefaultView(Schemes);
         SchemesView.Filter = FilterSchemes;
         // 使用独立视图，避免抽屉筛选影响业务类型下拉框中的完整名称集合。
-        BatchWorkStepsView = new CollectionViewSource { Source = WorkStepTypes }.View;
-        BatchWorkStepsView.Filter = item => item is string workStepName &&
-            (string.IsNullOrWhiteSpace(BatchWorkStepSearchText) ||
-             workStepName.Contains(BatchWorkStepSearchText.Trim(), StringComparison.OrdinalIgnoreCase));
+        BatchBusinessStepsView = new CollectionViewSource { Source = BusinessNameOptions }.View;
+        BatchBusinessStepsView.Filter = item => item is string businessName &&
+            (string.IsNullOrWhiteSpace(BatchBusinessStepSearchText) ||
+             businessName.Contains(BatchBusinessStepSearchText.Trim(), StringComparison.OrdinalIgnoreCase));
         InitializeCommands();
         SelectedScheme = Schemes.FirstOrDefault();
         SetPageStatus(
@@ -687,7 +687,7 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
                     if (SelectedScheme is not null)
                     {
                         // 判断条件配置面向方案中的全部业务，打开前重新读取业务配置，确保新增参数能够立即参与合并。
-                        RefreshBuiltInWorkSteps();
+                        RefreshBusinessProfiles();
                         LoadingOverlayService.Show("正在加载判断条件配置…");
                         try
                         {
@@ -695,7 +695,7 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
                             await System.Windows.Application.Current.Dispatcher.InvokeAsync(
                                 () => { },
                                 DispatcherPriority.Render);
-                            await ConditionEditor.OpenAsync(SelectedScheme, _workStepProfiles);
+                            await ConditionEditor.OpenAsync(SelectedScheme, _businessProfiles);
 
                             // 弹框数据和首帧布局完成后再关闭遮罩，用户看到的即为可操作的完整界面。
                             await System.Windows.Application.Current.Dispatcher.InvokeAsync(
@@ -709,37 +709,37 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
                     }
                 }
             });
-        AddWorkStepToSchemeCommand = new RelayCommand(_ => AddWorkStepToScheme(), _ => SelectedScheme is not null);
-        OpenBatchWorkStepDrawerCommand = new RelayCommand(
+        AddBusinessStepToSchemeCommand = new RelayCommand(_ => AddBusinessStepToScheme(), _ => SelectedScheme is not null);
+        OpenBatchBusinessStepDrawerCommand = new RelayCommand(
             _ =>
             {
-                RefreshBuiltInWorkSteps();
-                BatchWorkStepSearchText = string.Empty;
-                IsBatchWorkStepDrawerOpen = true;
+                RefreshBusinessProfiles();
+                BatchBusinessStepSearchText = string.Empty;
+                IsBatchBusinessStepDrawerOpen = true;
             });
-        CloseBatchWorkStepDrawerCommand = new RelayCommand(_ => IsBatchWorkStepDrawerOpen = false);
-        RemoveWorkStepFromSchemeCommand = new RelayCommand(
+        CloseBatchBusinessStepDrawerCommand = new RelayCommand(_ => IsBatchBusinessStepDrawerOpen = false);
+        RemoveBusinessStepFromSchemeCommand = new RelayCommand(
             _ => RemoveSelectedSchemeStep(),
             _ => SelectedScheme is not null && (SelectedSchemeStep is not null || SelectedScheme.Steps.Any(step => step.IsChecked)));
-        OpenWorkStepParameterDrawerCommand = new RelayCommand(
+        OpenBusinessStepParameterDrawerCommand = new RelayCommand(
             parameter =>
             {
-                if (parameter is SchemeWorkStepItem workStep)
+                if (parameter is SchemeBusinessStepItem businessProfile)
                 {
-                    RefreshBuiltInWorkSteps();
-                    SelectedSchemeStep = workStep;
-                    _originalSchemeWorkStep = workStep;
-                    _isNewSchemeWorkStep = false;
-                    EditingSchemeWorkStep = workStep.Clone();
+                    RefreshBusinessProfiles();
+                    SelectedSchemeStep = businessProfile;
+                    _originalSchemeBusinessStep = businessProfile;
+                    _isNewSchemeBusinessStep = false;
+                    EditingSchemeBusinessStep = businessProfile.Clone();
                 }
 
-                if (EditingSchemeWorkStep is not null)
+                if (EditingSchemeBusinessStep is not null)
                 {
-                    IsWorkStepParameterDrawerOpen = true;
+                    IsBusinessStepParameterDrawerOpen = true;
                 }
             });
-        CloseWorkStepParameterDrawerCommand = new RelayCommand(_ => CloseWorkStepParameterDrawer());
-        SaveWorkStepParameterDrawerCommand = new RelayCommand(_ => SaveWorkStepParameterDrawer());
+        CloseBusinessStepParameterDrawerCommand = new RelayCommand(_ => CloseBusinessStepParameterDrawer());
+        SaveBusinessStepParameterDrawerCommand = new RelayCommand(_ => SaveBusinessStepParameterDrawer());
         CleanupUnusedParametersCommand = new RelayCommand(_ => CleanupUnusedParameters());
     }
 
@@ -757,16 +757,16 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
             return;
         }
 
-        WorkStepInputParameters.Clear();
-        foreach (SchemeWorkStepParameterItem parameter in SelectedSchemeStep.InputParameters)
+        BusinessStepInputParameters.Clear();
+        foreach (SchemeBusinessStepParameterItem parameter in SelectedSchemeStep.InputParameters)
         {
-            WorkStepInputParameters.Add(parameter.Clone());
+            BusinessStepInputParameters.Add(parameter.Clone());
         }
 
-        WorkStepReturnParameters.Clear();
-        foreach (SchemeWorkStepParameterItem parameter in SelectedSchemeStep.ReturnParameters)
+        BusinessStepReturnParameters.Clear();
+        foreach (SchemeBusinessStepParameterItem parameter in SelectedSchemeStep.ReturnParameters)
         {
-            WorkStepReturnParameters.Add(parameter.Clone());
+            BusinessStepReturnParameters.Add(parameter.Clone());
         }
     }
 
@@ -779,23 +779,23 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
     /// </summary>
     private void CleanupUnusedParameters()
     {
-        int removedCount = WorkStepInputParameters.Count(parameter => !parameter.IsUsed) +
-                           WorkStepReturnParameters.Count(parameter => !parameter.IsUsed);
+        int removedCount = BusinessStepInputParameters.Count(parameter => !parameter.IsUsed) +
+                           BusinessStepReturnParameters.Count(parameter => !parameter.IsUsed);
 
         // 反向移除集合项，避免删除过程中索引移动导致遗漏。
-        for (int index = WorkStepInputParameters.Count - 1; index >= 0; index--)
+        for (int index = BusinessStepInputParameters.Count - 1; index >= 0; index--)
         {
-            if (!WorkStepInputParameters[index].IsUsed)
+            if (!BusinessStepInputParameters[index].IsUsed)
             {
-                WorkStepInputParameters.RemoveAt(index);
+                BusinessStepInputParameters.RemoveAt(index);
             }
         }
 
-        for (int index = WorkStepReturnParameters.Count - 1; index >= 0; index--)
+        for (int index = BusinessStepReturnParameters.Count - 1; index >= 0; index--)
         {
-            if (!WorkStepReturnParameters[index].IsUsed)
+            if (!BusinessStepReturnParameters[index].IsUsed)
             {
-                WorkStepReturnParameters.RemoveAt(index);
+                BusinessStepReturnParameters.RemoveAt(index);
             }
         }
 
@@ -1014,7 +1014,7 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
     /// <summary>
     /// 在当前方案中新增业务。
     /// </summary>
-    private void AddWorkStepToScheme()
+    private void AddBusinessStepToScheme()
     {
         if (SelectedScheme is null)
         {
@@ -1022,17 +1022,17 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
         }
 
         SaveDisplayedParametersToSelectedSchemeStep();
-        RefreshBuiltInWorkSteps();
-        EditingSchemeWorkStep = new SchemeWorkStepItem
+        RefreshBusinessProfiles();
+        EditingSchemeBusinessStep = new SchemeBusinessStepItem
         {
-            StepName = GenerateUniqueSchemeStepName("业务"),
+            DisplayName = GenerateUniqueSchemeStepName("业务"),
             IsStartupEnabled = true
         };
-        _originalSchemeWorkStep = null;
-        _isNewSchemeWorkStep = true;
-        WorkStepInputParameters.Clear();
-        WorkStepReturnParameters.Clear();
-        IsWorkStepParameterDrawerOpen = true;
+        _originalSchemeBusinessStep = null;
+        _isNewSchemeBusinessStep = true;
+        BusinessStepInputParameters.Clear();
+        BusinessStepReturnParameters.Clear();
+        IsBusinessStepParameterDrawerOpen = true;
     }
 
     /// <summary>
@@ -1045,81 +1045,81 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
             return;
         }
 
-        _selectedSchemeStep.InputParameters = new ObservableCollection<SchemeWorkStepParameterItem>(
-            WorkStepInputParameters.Select(parameter => parameter.Clone()));
-        _selectedSchemeStep.ReturnParameters = new ObservableCollection<SchemeWorkStepParameterItem>(
-            WorkStepReturnParameters.Select(parameter => parameter.Clone()));
+        _selectedSchemeStep.InputParameters = new ObservableCollection<SchemeBusinessStepParameterItem>(
+            BusinessStepInputParameters.Select(parameter => parameter.Clone()));
+        _selectedSchemeStep.ReturnParameters = new ObservableCollection<SchemeBusinessStepParameterItem>(
+            BusinessStepReturnParameters.Select(parameter => parameter.Clone()));
     }
 
     /// <summary>
     /// 将指定内置业务复制为方案业务，并按表格拖放位置插入当前方案。
     /// </summary>
-    /// <param name="workStepName">内置业务名称。</param>
+    /// <param name="businessName">内置业务名称。</param>
     /// <param name="targetSchemeStep">拖放命中的目标方案业务；为空时追加到末尾。</param>
     /// <param name="insertAfter">是否插入目标业务之后。</param>
-    public void AddBuiltInWorkStepToScheme(
-        string workStepName,
-        SchemeWorkStepItem? targetSchemeStep,
+    public void AddBusinessProfileToScheme(
+        string businessName,
+        SchemeBusinessStepItem? targetSchemeStep,
         bool insertAfter)
     {
-        if (SelectedScheme is null || string.IsNullOrWhiteSpace(workStepName))
+        if (SelectedScheme is null || string.IsNullOrWhiteSpace(businessName))
         {
             return;
         }
 
-        BusinessProfile? builtInWorkStep = _workStepProfiles.FirstOrDefault(workStep =>
-            string.Equals(workStep.Name, workStepName, StringComparison.OrdinalIgnoreCase));
-        if (builtInWorkStep is null)
+        BusinessProfile? businessProfile = _businessProfiles.FirstOrDefault(businessProfile =>
+            string.Equals(businessProfile.Name, businessName, StringComparison.OrdinalIgnoreCase));
+        if (businessProfile is null)
         {
-            SetPageStatus($"未找到内置业务：{workStepName}。", WarningBrush);
+            SetPageStatus($"未找到内置业务：{businessName}。", WarningBrush);
             return;
         }
 
         // 复用现有参数生成规则，并为方案业务保存独立副本，避免后续编辑影响内置业务配置。
-        SelectBuiltInWorkStep(builtInWorkStep.Name);
-        SchemeWorkStepItem newWorkStep = new()
+        SelectBusinessProfile(businessProfile.Name);
+        SchemeBusinessStepItem newBusinessStep = new()
         {
-            StepName = builtInWorkStep.Name,
-            StepType = builtInWorkStep.Name,
+            DisplayName = businessProfile.Name,
+            BusinessName = businessProfile.Name,
             IsStartupEnabled = true,
-            InputParameters = new ObservableCollection<SchemeWorkStepParameterItem>(
-                WorkStepInputParameters.Select(parameter => parameter.Clone())),
-            ReturnParameters = new ObservableCollection<SchemeWorkStepParameterItem>(
-                WorkStepReturnParameters.Select(parameter => parameter.Clone()))
+            InputParameters = new ObservableCollection<SchemeBusinessStepParameterItem>(
+                BusinessStepInputParameters.Select(parameter => parameter.Clone())),
+            ReturnParameters = new ObservableCollection<SchemeBusinessStepParameterItem>(
+                BusinessStepReturnParameters.Select(parameter => parameter.Clone()))
         };
 
-        ObservableCollection<SchemeWorkStepItem> schemeSteps = SelectedScheme.Steps;
+        ObservableCollection<SchemeBusinessStepItem> schemeSteps = SelectedScheme.Steps;
         int targetIndex = targetSchemeStep is null ? -1 : schemeSteps.IndexOf(targetSchemeStep);
         int insertIndex = targetIndex < 0
             ? schemeSteps.Count
             : Math.Clamp(targetIndex + (insertAfter ? 1 : 0), 0, schemeSteps.Count);
-        schemeSteps.Insert(insertIndex, newWorkStep);
+        schemeSteps.Insert(insertIndex, newBusinessStep);
         RefreshSchemeStepNumbers();
-        SelectedSchemeStep = newWorkStep;
-        SetPageStatus($"已添加内置业务：{builtInWorkStep.Name}。", SuccessBrush);
+        SelectedSchemeStep = newBusinessStep;
+        SetPageStatus($"已添加内置业务：{businessProfile.Name}。", SuccessBrush);
         RaiseCommandStatesChanged();
     }
 
     /// <summary>
     /// 从业务配置重新加载内置业务及名称集合，确保方案新增、编辑时使用最新配置。
     /// </summary>
-    private void RefreshBuiltInWorkSteps()
+    private void RefreshBusinessProfiles()
     {
-        ObservableCollection<BusinessProfile> latestWorkSteps = BusinessConfigurationStore.Load();
-        _workStepProfiles.Clear();
-        foreach (BusinessProfile workStep in latestWorkSteps)
+        ObservableCollection<BusinessProfile> latestBusinessProfiles = BusinessConfigurationStore.Load();
+        _businessProfiles.Clear();
+        foreach (BusinessProfile businessProfile in latestBusinessProfiles)
         {
-            _workStepProfiles.Add(workStep);
+            _businessProfiles.Add(businessProfile);
         }
 
-        WorkStepTypes.Clear();
-        foreach (string workStepName in latestWorkSteps
-                     .Select(workStep => workStep.Name)
+        BusinessNameOptions.Clear();
+        foreach (string businessName in latestBusinessProfiles
+                     .Select(businessProfile => businessProfile.Name)
                      .Where(name => !string.IsNullOrWhiteSpace(name))
                      .Distinct(StringComparer.OrdinalIgnoreCase)
                      .OrderBy(name => name))
         {
-            WorkStepTypes.Add(workStepName);
+            BusinessNameOptions.Add(businessName);
         }
     }
 
@@ -1130,7 +1130,7 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
         set
         {
             if (SelectedScheme is null) return;
-            foreach (SchemeWorkStepItem step in SelectedScheme.Steps) step.IsChecked = value;
+            foreach (SchemeBusinessStepItem step in SelectedScheme.Steps) step.IsChecked = value;
             OnPropertyChanged();
             RaiseCommandStatesChanged();
         }
@@ -1139,77 +1139,77 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
     /// <summary>
     /// 保存业务抽屉中的编辑副本；新增业务只在此处写入方案集合。
     /// </summary>
-    private void SaveWorkStepParameterDrawer()
+    private void SaveBusinessStepParameterDrawer()
     {
-        if (SelectedScheme is null || EditingSchemeWorkStep is null ||
-            string.IsNullOrWhiteSpace(EditingSchemeWorkStep.StepName))
+        if (SelectedScheme is null || EditingSchemeBusinessStep is null ||
+            string.IsNullOrWhiteSpace(EditingSchemeBusinessStep.DisplayName))
         {
             SetPageStatus("业务名称不能为空。", WarningBrush);
             return;
         }
 
-        string selectedBuiltInWorkStepName = EditingSchemeWorkStep.StepType?.Trim() ?? string.Empty;
-        bool isBuiltInWorkStepChanged = _isNewSchemeWorkStep ||
-            (_originalSchemeWorkStep is not null &&
+        string selectedBusinessName = EditingSchemeBusinessStep.BusinessName?.Trim() ?? string.Empty;
+        bool isBusinessNameChanged = _isNewSchemeBusinessStep ||
+            (_originalSchemeBusinessStep is not null &&
              !string.Equals(
-                 _originalSchemeWorkStep.StepType?.Trim(),
-                 selectedBuiltInWorkStepName,
+                 _originalSchemeBusinessStep.BusinessName?.Trim(),
+                 selectedBusinessName,
                  StringComparison.OrdinalIgnoreCase));
 
-        // 新增业务或改变业务类型时，必须关联一个实际存在的内置业务。
-        if (isBuiltInWorkStepChanged &&
-            (string.IsNullOrWhiteSpace(selectedBuiltInWorkStepName) ||
-             !_workStepProfiles.Any(workStep => string.Equals(
-                 workStep.Name,
-                 selectedBuiltInWorkStepName,
+        // 新增业务或改变引用的业务时，必须关联一个实际存在的业务配置。
+        if (isBusinessNameChanged &&
+            (string.IsNullOrWhiteSpace(selectedBusinessName) ||
+             !_businessProfiles.Any(businessProfile => string.Equals(
+                 businessProfile.Name,
+                 selectedBusinessName,
                  StringComparison.OrdinalIgnoreCase))))
         {
-            SetPageStatus("请选择内置业务后再保存。", WarningBrush);
+            SetPageStatus("请选择业务后再保存。", WarningBrush);
             return;
         }
 
-        // 下拉框改变时不立即影响参数；确认保存后再合并新内置业务与已有参数。
-        if (isBuiltInWorkStepChanged)
+        // 下拉框改变时不立即影响参数；确认保存后再合并新业务与已有参数。
+        if (isBusinessNameChanged)
         {
-            SwitchBuiltInWorkStep(selectedBuiltInWorkStepName);
+            SwitchBusinessProfile(selectedBusinessName);
         }
 
-        if (_isNewSchemeWorkStep)
+        if (_isNewSchemeBusinessStep)
         {
-            EditingSchemeWorkStep.InputParameters = new ObservableCollection<SchemeWorkStepParameterItem>(WorkStepInputParameters.Select(item => item.Clone()));
-            EditingSchemeWorkStep.ReturnParameters = new ObservableCollection<SchemeWorkStepParameterItem>(WorkStepReturnParameters.Select(item => item.Clone()));
-            SchemeWorkStepItem newWorkStep = EditingSchemeWorkStep.Clone();
-            SelectedScheme.Steps.Add(newWorkStep);
+            EditingSchemeBusinessStep.InputParameters = new ObservableCollection<SchemeBusinessStepParameterItem>(BusinessStepInputParameters.Select(item => item.Clone()));
+            EditingSchemeBusinessStep.ReturnParameters = new ObservableCollection<SchemeBusinessStepParameterItem>(BusinessStepReturnParameters.Select(item => item.Clone()));
+            SchemeBusinessStepItem newBusinessStep = EditingSchemeBusinessStep.Clone();
+            SelectedScheme.Steps.Add(newBusinessStep);
             RefreshSchemeStepNumbers();
-            SelectedSchemeStep = newWorkStep;
+            SelectedSchemeStep = newBusinessStep;
         }
-        else if (_originalSchemeWorkStep is not null)
+        else if (_originalSchemeBusinessStep is not null)
         {
-            int targetNumber = EditingSchemeWorkStep.Num;
-            _originalSchemeWorkStep.StepName = EditingSchemeWorkStep.StepName;
-            _originalSchemeWorkStep.StepType = selectedBuiltInWorkStepName;
-            _originalSchemeWorkStep.IsStartupEnabled = EditingSchemeWorkStep.IsStartupEnabled;
-            _originalSchemeWorkStep.IsReTestEnabled = EditingSchemeWorkStep.IsReTestEnabled;
-            _originalSchemeWorkStep.ReTestCount = EditingSchemeWorkStep.ReTestCount;
-            _originalSchemeWorkStep.IsConfirmReTest = EditingSchemeWorkStep.IsConfirmReTest;
-            _originalSchemeWorkStep.InputParameters = new ObservableCollection<SchemeWorkStepParameterItem>(WorkStepInputParameters.Select(item => item.Clone()));
-            _originalSchemeWorkStep.ReturnParameters = new ObservableCollection<SchemeWorkStepParameterItem>(WorkStepReturnParameters.Select(item => item.Clone()));
-            MoveSchemeStepToNumber(_originalSchemeWorkStep, targetNumber);
+            int targetNumber = EditingSchemeBusinessStep.Num;
+            _originalSchemeBusinessStep.DisplayName = EditingSchemeBusinessStep.DisplayName;
+            _originalSchemeBusinessStep.BusinessName = selectedBusinessName;
+            _originalSchemeBusinessStep.IsStartupEnabled = EditingSchemeBusinessStep.IsStartupEnabled;
+            _originalSchemeBusinessStep.IsReTestEnabled = EditingSchemeBusinessStep.IsReTestEnabled;
+            _originalSchemeBusinessStep.ReTestCount = EditingSchemeBusinessStep.ReTestCount;
+            _originalSchemeBusinessStep.IsConfirmReTest = EditingSchemeBusinessStep.IsConfirmReTest;
+            _originalSchemeBusinessStep.InputParameters = new ObservableCollection<SchemeBusinessStepParameterItem>(BusinessStepInputParameters.Select(item => item.Clone()));
+            _originalSchemeBusinessStep.ReturnParameters = new ObservableCollection<SchemeBusinessStepParameterItem>(BusinessStepReturnParameters.Select(item => item.Clone()));
+            MoveSchemeStepToNumber(_originalSchemeBusinessStep, targetNumber);
         }
 
-        SetPageStatus($"已保存业务：{EditingSchemeWorkStep.StepName}。", SuccessBrush);
-        CloseWorkStepParameterDrawer();
+        SetPageStatus($"已保存业务：{EditingSchemeBusinessStep.DisplayName}。", SuccessBrush);
+        CloseBusinessStepParameterDrawer();
     }
 
     /// <summary>
     /// 关闭抽屉并丢弃尚未保存的编辑副本。
     /// </summary>
-    private void CloseWorkStepParameterDrawer()
+    private void CloseBusinessStepParameterDrawer()
     {
-        IsWorkStepParameterDrawerOpen = false;
-        EditingSchemeWorkStep = null;
-        _originalSchemeWorkStep = null;
-        _isNewSchemeWorkStep = false;
+        IsBusinessStepParameterDrawerOpen = false;
+        EditingSchemeBusinessStep = null;
+        _originalSchemeBusinessStep = null;
+        _isNewSchemeBusinessStep = false;
     }
 
     /// <summary>
@@ -1222,11 +1222,11 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
             return;
         }
 
-        List<SchemeWorkStepItem> stepsToRemove = SelectedScheme.Steps.Where(step => step.IsChecked).ToList();
+        List<SchemeBusinessStepItem> stepsToRemove = SelectedScheme.Steps.Where(step => step.IsChecked).ToList();
         if (stepsToRemove.Count == 0 && SelectedSchemeStep is not null) stepsToRemove.Add(SelectedSchemeStep);
         if (stepsToRemove.Count == 0) return;
         int index = stepsToRemove.Select(SelectedScheme.Steps.IndexOf).Where(item => item >= 0).DefaultIfEmpty(0).Min();
-        foreach (SchemeWorkStepItem step in stepsToRemove) SelectedScheme.Steps.Remove(step);
+        foreach (SchemeBusinessStepItem step in stepsToRemove) SelectedScheme.Steps.Remove(step);
         SelectedSchemeStep = SelectedScheme.Steps.Count == 0
             ? null
             : SelectedScheme.Steps[Math.Clamp(index, 0, SelectedScheme.Steps.Count - 1)];
@@ -1238,14 +1238,14 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
     /// <summary>
     /// 调整方案业务顺序。
     /// </summary>
-    public void MoveSchemeStep(SchemeWorkStepItem draggedSchemeStep, SchemeWorkStepItem targetSchemeStep, bool insertAfter)
+    public void MoveSchemeStep(SchemeBusinessStepItem draggedSchemeStep, SchemeBusinessStepItem targetSchemeStep, bool insertAfter)
     {
         if (SelectedScheme is null)
         {
             return;
         }
 
-        ObservableCollection<SchemeWorkStepItem> steps = SelectedScheme.Steps;
+        ObservableCollection<SchemeBusinessStepItem> steps = SelectedScheme.Steps;
         int oldIndex = steps.IndexOf(draggedSchemeStep);
         int targetIndex = steps.IndexOf(targetSchemeStep);
         if (oldIndex < 0 || targetIndex < 0 || oldIndex == targetIndex)
@@ -1276,15 +1276,15 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
     /// 将编辑业务输入的序号解释为目标位置，并在移动后统一生成连续序号。
     /// 处理方式与业务配置页面的步骤序号排序保持一致。
     /// </summary>
-    public void MoveSchemeStepToNumber(SchemeWorkStepItem workStep, int targetNumber)
+    public void MoveSchemeStepToNumber(SchemeBusinessStepItem businessProfile, int targetNumber)
     {
-        if (SelectedScheme is null || !SelectedScheme.Steps.Contains(workStep))
+        if (SelectedScheme is null || !SelectedScheme.Steps.Contains(businessProfile))
         {
             return;
         }
 
-        ObservableCollection<SchemeWorkStepItem> steps = SelectedScheme.Steps;
-        int oldIndex = steps.IndexOf(workStep);
+        ObservableCollection<SchemeBusinessStepItem> steps = SelectedScheme.Steps;
+        int oldIndex = steps.IndexOf(businessProfile);
         int targetIndex = Math.Clamp(targetNumber - 1, 0, steps.Count - 1);
         if (oldIndex != targetIndex)
         {
@@ -1293,7 +1293,7 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
 
         // 即使目标位置未变化，也重新编号，以修复输入的重复、零值或越界序号。
         RefreshSchemeStepNumbers();
-        SelectedSchemeStep = workStep;
+        SelectedSchemeStep = businessProfile;
     }
 
     /// <summary>按照当前集合顺序连续刷新方案业务序号。</summary>
@@ -1337,9 +1337,9 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
                 return false;
             }
 
-            foreach (SchemeWorkStepItem schemeStep in scheme.Steps)
+            foreach (SchemeBusinessStepItem schemeStep in scheme.Steps)
             {
-                if (string.IsNullOrWhiteSpace(schemeStep.StepName))
+                if (string.IsNullOrWhiteSpace(schemeStep.DisplayName))
                 {
                     message = $"方案“{scheme.SchemeName}”存在未命名业务。";
                     return false;
@@ -1369,10 +1369,10 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
         string keyword = SearchText.Trim();
         return Contains(scheme.SchemeName, keyword) ||
                scheme.Steps.Any(step =>
-                   Contains(step.StepName, keyword) ||
-                   _workStepProfiles.FirstOrDefault(workStep => string.Equals(
-                           workStep.Name,
-                           step.StepType,
+                   Contains(step.DisplayName, keyword) ||
+                   _businessProfiles.FirstOrDefault(businessProfile => string.Equals(
+                           businessProfile.Name,
+                           step.BusinessName,
                            StringComparison.OrdinalIgnoreCase))?
                        .Operations.Any(operation => Contains(operation.Summary, keyword)) == true);
     }
@@ -1395,10 +1395,10 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
         {
             Id = Guid.NewGuid().ToString("N"),
             SchemeName = GenerateCopySchemeName(source.SchemeName),
-            Steps = new ObservableCollection<SchemeWorkStepItem>(
+            Steps = new ObservableCollection<SchemeBusinessStepItem>(
                 source.Steps.Select(step =>
                 {
-                    SchemeWorkStepItem clone = step.Clone();
+                    SchemeBusinessStepItem clone = step.Clone();
                     clone.Id = Guid.NewGuid().ToString("N");
                     return clone;
                 }))
@@ -1480,7 +1480,7 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
     {
         SchemeProfile? scheme = targetScheme ?? SelectedScheme;
         HashSet<string> existingNames = new(
-            scheme?.Steps.Select(step => step.StepName) ?? Enumerable.Empty<string>(),
+            scheme?.Steps.Select(step => step.DisplayName) ?? Enumerable.Empty<string>(),
             StringComparer.OrdinalIgnoreCase);
 
         string baseName = string.IsNullOrWhiteSpace(prefix) ? "业务" : prefix.Trim();
@@ -1518,8 +1518,8 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
         RaiseCommandState(DuplicateSchemeCommand);
         RaiseCommandState(DeleteSchemeCommand);
         RaiseCommandState(ExportSchemeCommand);
-        RaiseCommandState(AddWorkStepToSchemeCommand);
-        RaiseCommandState(RemoveWorkStepFromSchemeCommand);
+        RaiseCommandState(AddBusinessStepToSchemeCommand);
+        RaiseCommandState(RemoveBusinessStepFromSchemeCommand);
     }
 
     private static void RaiseCommandState(ICommand? command)

@@ -23,13 +23,13 @@ namespace Module.Business.Features.SchemeConfiguration.Views
     public partial class SchemeConfigurationView : UserControl
     {
         #region 拖拽数据格式
-        private const string SchemeStepDragDataFormat = "Module.Business.SchemeWorkStepItem";
-        private const string BuiltInWorkStepDragDataFormat = "Module.Business.BuiltInWorkStepName";
+        private const string SchemeStepDragDataFormat = "Module.Business.SchemeBusinessStepItem";
+        private const string BusinessNameDragDataFormat = "Module.Business.BusinessName";
         private Point _schemeStepDragStartPoint;
-        private SchemeWorkStepItem? _pendingDraggedSchemeStep;
-        private Point _batchWorkStepDragStartPoint;
-        private string? _pendingDraggedBuiltInWorkStepName;
-        private static readonly Duration WorkStepDrawerAnimationDuration = new(TimeSpan.FromMilliseconds(220));
+        private SchemeBusinessStepItem? _pendingDraggedSchemeStep;
+        private Point _batchBusinessStepDragStartPoint;
+        private string? _pendingDraggedBusinessName;
+        private static readonly Duration BusinessStepDrawerAnimationDuration = new(TimeSpan.FromMilliseconds(220));
 
         #endregion
 
@@ -41,7 +41,7 @@ namespace Module.Business.Features.SchemeConfiguration.Views
         public SchemeConfigurationView()
         {
             InitializeComponent();
-            InitializeWorkStepParameterDrawer();
+            InitializeBusinessStepParameterDrawer();
         }
 
         /// <summary>
@@ -52,7 +52,7 @@ namespace Module.Business.Features.SchemeConfiguration.Views
         {
             InitializeComponent();
             DataContext = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
-            InitializeWorkStepParameterDrawer();
+            InitializeBusinessStepParameterDrawer();
         }
 
         private SchemeConfigurationViewModel? ViewModel => DataContext as SchemeConfigurationViewModel;
@@ -60,13 +60,13 @@ namespace Module.Business.Features.SchemeConfiguration.Views
         /// <summary>
         /// 初始化页面抽屉的视图模型监听与初始位置。
         /// </summary>
-        private void InitializeWorkStepParameterDrawer()
+        private void InitializeBusinessStepParameterDrawer()
         {
             DataContextChanged += SchemeConfigurationView_DataContextChanged;
             Loaded += (_, _) =>
             {
-                UpdateWorkStepParameterDrawerVisual(false);
-                UpdateBatchWorkStepDrawerVisual(false);
+                UpdateBusinessStepParameterDrawerVisual(false);
+                UpdateBatchBusinessStepDrawerVisual(false);
             };
             if (ViewModel is not null)
             {
@@ -89,8 +89,8 @@ namespace Module.Business.Features.SchemeConfiguration.Views
                 newViewModel.PropertyChanged += ViewModel_PropertyChanged;
             }
 
-            UpdateWorkStepParameterDrawerVisual(false);
-            UpdateBatchWorkStepDrawerVisual(false);
+            UpdateBusinessStepParameterDrawerVisual(false);
+            UpdateBatchBusinessStepDrawerVisual(false);
         }
 
         /// <summary>
@@ -98,123 +98,123 @@ namespace Module.Business.Features.SchemeConfiguration.Views
         /// </summary>
         private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(SchemeConfigurationViewModel.IsWorkStepParameterDrawerOpen))
+            if (e.PropertyName == nameof(SchemeConfigurationViewModel.IsBusinessStepParameterDrawerOpen))
             {
-                UpdateWorkStepParameterDrawerVisual(true);
+                UpdateBusinessStepParameterDrawerVisual(true);
             }
 
-            if (e.PropertyName == nameof(SchemeConfigurationViewModel.IsBatchWorkStepDrawerOpen))
+            if (e.PropertyName == nameof(SchemeConfigurationViewModel.IsBatchBusinessStepDrawerOpen))
             {
-                UpdateBatchWorkStepDrawerVisual(true);
+                UpdateBatchBusinessStepDrawerVisual(true);
             }
         }
 
         /// <summary>
         /// 点击遮罩时关闭业务参数抽屉。
         /// </summary>
-        private void WorkStepParameterDrawerBackdrop_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        private void BusinessStepParameterDrawerBackdrop_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
-            ViewModel?.CloseWorkStepParameterDrawerCommand.Execute(null);
+            ViewModel?.CloseBusinessStepParameterDrawerCommand.Execute(null);
         }
 
         /// <summary>
         /// 点击遮罩时关闭批量业务浏览抽屉。
         /// </summary>
-        private void BatchWorkStepDrawerBackdrop_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        private void BatchBusinessStepDrawerBackdrop_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
-            ViewModel?.CloseBatchWorkStepDrawerCommand.Execute(null);
+            ViewModel?.CloseBatchBusinessStepDrawerCommand.Execute(null);
         }
 
         /// <summary>
-        /// 用户改变内置业务下拉选项时仅同步业务名称；输入、返回参数在保存后刷新。
+        /// 用户改变业务下拉选项时同步步骤显示名；业务名由双向绑定更新，输入、返回参数在保存后刷新。
         /// </summary>
-        private void WorkStepTypeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private void BusinessNameComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (sender is not ComboBox comboBox ||
                 (!comboBox.IsKeyboardFocusWithin && !comboBox.IsDropDownOpen) ||
-                comboBox.SelectedItem is not string workStepName ||
-                ViewModel?.EditingSchemeWorkStep is null)
+                comboBox.SelectedItem is not string businessName ||
+                ViewModel?.EditingSchemeBusinessStep is null)
             {
                 return;
             }
 
-            ViewModel.EditingSchemeWorkStep.StepName = workStepName;
+            ViewModel.EditingSchemeBusinessStep.DisplayName = businessName;
         }
 
         /// <summary>
         /// 根据视图模型状态更新抽屉透明度、纵向偏移和鼠标命中状态。
         /// </summary>
-        private void UpdateWorkStepParameterDrawerVisual(bool animate)
+        private void UpdateBusinessStepParameterDrawerVisual(bool animate)
         {
-            if (WorkStepParameterDrawerHost is null || WorkStepParameterDrawerTranslateTransform is null)
+            if (BusinessStepParameterDrawerHost is null || BusinessStepParameterDrawerTranslateTransform is null)
             {
                 return;
             }
 
-            bool isOpen = ViewModel?.IsWorkStepParameterDrawerOpen == true;
+            bool isOpen = ViewModel?.IsBusinessStepParameterDrawerOpen == true;
             double targetOpacity = isOpen ? 1d : 0d;
             double targetOffset = isOpen ? 0d : 56d;
             if (isOpen)
             {
-                WorkStepParameterDrawerHost.IsHitTestVisible = true;
+                BusinessStepParameterDrawerHost.IsHitTestVisible = true;
             }
 
             if (!animate)
             {
-                WorkStepParameterDrawerHost.Opacity = targetOpacity;
-                WorkStepParameterDrawerTranslateTransform.Y = targetOffset;
-                WorkStepParameterDrawerHost.IsHitTestVisible = isOpen;
+                BusinessStepParameterDrawerHost.Opacity = targetOpacity;
+                BusinessStepParameterDrawerTranslateTransform.Y = targetOffset;
+                BusinessStepParameterDrawerHost.IsHitTestVisible = isOpen;
                 return;
             }
 
-            DoubleAnimation opacityAnimation = new(targetOpacity, WorkStepDrawerAnimationDuration);
+            DoubleAnimation opacityAnimation = new(targetOpacity, BusinessStepDrawerAnimationDuration);
             if (!isOpen)
             {
-                opacityAnimation.Completed += (_, _) => WorkStepParameterDrawerHost.IsHitTestVisible = false;
+                opacityAnimation.Completed += (_, _) => BusinessStepParameterDrawerHost.IsHitTestVisible = false;
             }
 
-            WorkStepParameterDrawerHost.BeginAnimation(OpacityProperty, opacityAnimation);
-            WorkStepParameterDrawerTranslateTransform.BeginAnimation(
+            BusinessStepParameterDrawerHost.BeginAnimation(OpacityProperty, opacityAnimation);
+            BusinessStepParameterDrawerTranslateTransform.BeginAnimation(
                 TranslateTransform.YProperty,
-                new DoubleAnimation(targetOffset, WorkStepDrawerAnimationDuration));
+                new DoubleAnimation(targetOffset, BusinessStepDrawerAnimationDuration));
         }
 
         /// <summary>
         /// 根据视图模型状态更新批量业务抽屉的透明度、横向偏移和鼠标命中状态。
         /// </summary>
-        private void UpdateBatchWorkStepDrawerVisual(bool animate)
+        private void UpdateBatchBusinessStepDrawerVisual(bool animate)
         {
-            if (BatchWorkStepDrawerHost is null || BatchWorkStepDrawerTranslateTransform is null)
+            if (BatchBusinessStepDrawerHost is null || BatchBusinessStepDrawerTranslateTransform is null)
             {
                 return;
             }
 
-            bool isOpen = ViewModel?.IsBatchWorkStepDrawerOpen == true;
+            bool isOpen = ViewModel?.IsBatchBusinessStepDrawerOpen == true;
             double targetOpacity = isOpen ? 1d : 0d;
             double targetOffset = isOpen ? 0d : -56d;
             if (isOpen)
             {
-                BatchWorkStepDrawerHost.IsHitTestVisible = true;
+                BatchBusinessStepDrawerHost.IsHitTestVisible = true;
             }
 
             if (!animate)
             {
-                BatchWorkStepDrawerHost.Opacity = targetOpacity;
-                BatchWorkStepDrawerTranslateTransform.X = targetOffset;
-                BatchWorkStepDrawerHost.IsHitTestVisible = isOpen;
+                BatchBusinessStepDrawerHost.Opacity = targetOpacity;
+                BatchBusinessStepDrawerTranslateTransform.X = targetOffset;
+                BatchBusinessStepDrawerHost.IsHitTestVisible = isOpen;
                 return;
             }
 
-            DoubleAnimation opacityAnimation = new(targetOpacity, WorkStepDrawerAnimationDuration);
+            DoubleAnimation opacityAnimation = new(targetOpacity, BusinessStepDrawerAnimationDuration);
             if (!isOpen)
             {
-                opacityAnimation.Completed += (_, _) => BatchWorkStepDrawerHost.IsHitTestVisible = false;
+                opacityAnimation.Completed += (_, _) => BatchBusinessStepDrawerHost.IsHitTestVisible = false;
             }
 
-            BatchWorkStepDrawerHost.BeginAnimation(OpacityProperty, opacityAnimation);
-            BatchWorkStepDrawerTranslateTransform.BeginAnimation(
+            BatchBusinessStepDrawerHost.BeginAnimation(OpacityProperty, opacityAnimation);
+            BatchBusinessStepDrawerTranslateTransform.BeginAnimation(
                 TranslateTransform.XProperty,
-                new DoubleAnimation(targetOffset, WorkStepDrawerAnimationDuration));
+                new DoubleAnimation(targetOffset, BusinessStepDrawerAnimationDuration));
         }
 
         /// <summary>
@@ -251,7 +251,7 @@ namespace Module.Business.Features.SchemeConfiguration.Views
         /// <summary>
         /// 提交输入参数和返回参数表格的当前编辑，再保存方案业务参数。
         /// </summary>
-        private void SaveWorkStepParameterDrawerButton_Click(object sender, RoutedEventArgs e)
+        private void SaveBusinessStepParameterDrawerButton_Click(object sender, RoutedEventArgs e)
         {
             // 显式刷新编辑控件的绑定源，避免模板内控件仍持有界面值而参数对象还是默认值。
             foreach (TextBox textBox in FindVisualChildren<TextBox>(InvokeParameterDataGrid)
@@ -272,9 +272,9 @@ namespace Module.Business.Features.SchemeConfiguration.Views
             ReturnParameterDataGrid?.CommitEdit(DataGridEditingUnit.Cell, true);
             ReturnParameterDataGrid?.CommitEdit(DataGridEditingUnit.Row, true);
 
-            if (ViewModel?.SaveWorkStepParameterDrawerCommand.CanExecute(null) == true)
+            if (ViewModel?.SaveBusinessStepParameterDrawerCommand.CanExecute(null) == true)
             {
-                ViewModel.SaveWorkStepParameterDrawerCommand.Execute(null);
+                ViewModel.SaveBusinessStepParameterDrawerCommand.Execute(null);
             }
         }
 
@@ -323,7 +323,7 @@ namespace Module.Business.Features.SchemeConfiguration.Views
             }
 
             _schemeStepDragStartPoint = e.GetPosition(SchemeStepsDataGrid);
-            _pendingDraggedSchemeStep = FindAncestor<DataGridRow>(e.OriginalSource as DependencyObject)?.Item as SchemeWorkStepItem;
+            _pendingDraggedSchemeStep = FindAncestor<DataGridRow>(e.OriginalSource as DependencyObject)?.Item as SchemeBusinessStepItem;
         }
 
         /// <summary>
@@ -343,7 +343,7 @@ namespace Module.Business.Features.SchemeConfiguration.Views
                 return;
             }
 
-            SchemeWorkStepItem draggedSchemeStep = _pendingDraggedSchemeStep;
+            SchemeBusinessStepItem draggedSchemeStep = _pendingDraggedSchemeStep;
             _pendingDraggedSchemeStep = null;
 
             DataObject dataObject = new();
@@ -371,9 +371,9 @@ namespace Module.Business.Features.SchemeConfiguration.Views
         /// </summary>
         private void SchemeStepsDataGrid_DragOver(object sender, DragEventArgs e)
         {
-            if (e.Data.GetDataPresent(BuiltInWorkStepDragDataFormat) &&
-                e.Data.GetData(BuiltInWorkStepDragDataFormat) is string builtInWorkStepName &&
-                !string.IsNullOrWhiteSpace(builtInWorkStepName))
+            if (e.Data.GetDataPresent(BusinessNameDragDataFormat) &&
+                e.Data.GetData(BusinessNameDragDataFormat) is string businessName &&
+                !string.IsNullOrWhiteSpace(businessName))
             {
                 DataGridRow? targetRow = FindAncestor<DataGridRow>(e.OriginalSource as DependencyObject);
                 bool builtInInsertAfter = targetRow is not null && e.GetPosition(targetRow).Y > targetRow.ActualHeight / 2d;
@@ -417,21 +417,21 @@ namespace Module.Business.Features.SchemeConfiguration.Views
         /// </summary>
         private void SchemeStepsDataGrid_Drop(object sender, DragEventArgs e)
         {
-            if (e.Data.GetDataPresent(BuiltInWorkStepDragDataFormat) &&
-                e.Data.GetData(BuiltInWorkStepDragDataFormat) is string builtInWorkStepName &&
-                !string.IsNullOrWhiteSpace(builtInWorkStepName))
+            if (e.Data.GetDataPresent(BusinessNameDragDataFormat) &&
+                e.Data.GetData(BusinessNameDragDataFormat) is string businessName &&
+                !string.IsNullOrWhiteSpace(businessName))
             {
                 DataGridRow? targetRow = FindAncestor<DataGridRow>(e.OriginalSource as DependencyObject);
-                SchemeWorkStepItem? builtInTargetSchemeStep = targetRow?.Item as SchemeWorkStepItem;
+                SchemeBusinessStepItem? builtInTargetSchemeStep = targetRow?.Item as SchemeBusinessStepItem;
                 bool builtInInsertAfter = targetRow is not null && e.GetPosition(targetRow).Y > targetRow.ActualHeight / 2d;
-                ViewModel?.AddBuiltInWorkStepToScheme(builtInWorkStepName, builtInTargetSchemeStep, builtInInsertAfter);
-                _pendingDraggedBuiltInWorkStepName = null;
+                ViewModel?.AddBusinessProfileToScheme(businessName, builtInTargetSchemeStep, builtInInsertAfter);
+                _pendingDraggedBusinessName = null;
                 HideSchemeStepDropIndicator();
                 e.Handled = true;
                 return;
             }
 
-            if (TryGetSchemeStepDropInfo(e, out SchemeWorkStepItem? draggedSchemeStep, out SchemeWorkStepItem? targetSchemeStep, out bool insertAfter) &&
+            if (TryGetSchemeStepDropInfo(e, out SchemeBusinessStepItem? draggedSchemeStep, out SchemeBusinessStepItem? targetSchemeStep, out bool insertAfter) &&
                 draggedSchemeStep is not null &&
                 targetSchemeStep is not null)
             {
@@ -448,14 +448,14 @@ namespace Module.Business.Features.SchemeConfiguration.Views
         /// </summary>
         private bool TryGetSchemeStepDropInfo(
             DragEventArgs e,
-            out SchemeWorkStepItem? draggedSchemeStep,
-            out SchemeWorkStepItem? targetSchemeStep,
+            out SchemeBusinessStepItem? draggedSchemeStep,
+            out SchemeBusinessStepItem? targetSchemeStep,
             out bool insertAfter)
         {
             draggedSchemeStep = e.Data.GetDataPresent(SchemeStepDragDataFormat)
-                ? e.Data.GetData(SchemeStepDragDataFormat) as SchemeWorkStepItem
+                ? e.Data.GetData(SchemeStepDragDataFormat) as SchemeBusinessStepItem
                 : null;
-            targetSchemeStep = FindAncestor<DataGridRow>(e.OriginalSource as DependencyObject)?.Item as SchemeWorkStepItem;
+            targetSchemeStep = FindAncestor<DataGridRow>(e.OriginalSource as DependencyObject)?.Item as SchemeBusinessStepItem;
             insertAfter = false;
 
             if (draggedSchemeStep is null || targetSchemeStep is null || ReferenceEquals(draggedSchemeStep, targetSchemeStep))
@@ -516,47 +516,47 @@ namespace Module.Business.Features.SchemeConfiguration.Views
         private void SchemeStepsDataGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
             if (IsInlineEditableSchemeStepElement(e.OriginalSource as DependencyObject) ||
-                FindAncestor<DataGridRow>(e.OriginalSource as DependencyObject)?.Item is not SchemeWorkStepItem workStep)
+                FindAncestor<DataGridRow>(e.OriginalSource as DependencyObject)?.Item is not SchemeBusinessStepItem businessStep)
             {
                 return;
             }
 
-            SchemeStepsDataGrid.SelectedItem = workStep;
-            ViewModel?.OpenWorkStepParameterDrawerCommand.Execute(workStep);
+            SchemeStepsDataGrid.SelectedItem = businessStep;
+            ViewModel?.OpenBusinessStepParameterDrawerCommand.Execute(businessStep);
             e.Handled = true;
         }
 
         /// <summary>
         /// 记录批量业务列表中的拖拽起点和待添加的内置业务名称。
         /// </summary>
-        private void BatchWorkStepsListBox_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        private void BatchBusinessStepsListBox_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
-            _batchWorkStepDragStartPoint = e.GetPosition(BatchWorkStepsListBox);
-            _pendingDraggedBuiltInWorkStepName = FindAncestor<ListBoxItem>(e.OriginalSource as DependencyObject)?.DataContext as string;
+            _batchBusinessStepDragStartPoint = e.GetPosition(BatchBusinessStepsListBox);
+            _pendingDraggedBusinessName = FindAncestor<ListBoxItem>(e.OriginalSource as DependencyObject)?.DataContext as string;
         }
 
         /// <summary>
         /// 鼠标移动超过系统拖拽阈值后启动内置业务复制拖拽。
         /// </summary>
-        private void BatchWorkStepsListBox_PreviewMouseMove(object sender, MouseEventArgs e)
+        private void BatchBusinessStepsListBox_PreviewMouseMove(object sender, MouseEventArgs e)
         {
-            if (e.LeftButton != MouseButtonState.Pressed || string.IsNullOrWhiteSpace(_pendingDraggedBuiltInWorkStepName))
+            if (e.LeftButton != MouseButtonState.Pressed || string.IsNullOrWhiteSpace(_pendingDraggedBusinessName))
             {
                 return;
             }
 
-            Point currentPoint = e.GetPosition(BatchWorkStepsListBox);
-            if (Math.Abs(currentPoint.X - _batchWorkStepDragStartPoint.X) < SystemParameters.MinimumHorizontalDragDistance &&
-                Math.Abs(currentPoint.Y - _batchWorkStepDragStartPoint.Y) < SystemParameters.MinimumVerticalDragDistance)
+            Point currentPoint = e.GetPosition(BatchBusinessStepsListBox);
+            if (Math.Abs(currentPoint.X - _batchBusinessStepDragStartPoint.X) < SystemParameters.MinimumHorizontalDragDistance &&
+                Math.Abs(currentPoint.Y - _batchBusinessStepDragStartPoint.Y) < SystemParameters.MinimumVerticalDragDistance)
             {
                 return;
             }
 
-            string workStepName = _pendingDraggedBuiltInWorkStepName;
-            _pendingDraggedBuiltInWorkStepName = null;
+            string businessName = _pendingDraggedBusinessName;
+            _pendingDraggedBusinessName = null;
             DataObject dataObject = new();
-            dataObject.SetData(BuiltInWorkStepDragDataFormat, workStepName);
-            DragDrop.DoDragDrop(BatchWorkStepsListBox, dataObject, DragDropEffects.Copy);
+            dataObject.SetData(BusinessNameDragDataFormat, businessName);
+            DragDrop.DoDragDrop(BatchBusinessStepsListBox, dataObject, DragDropEffects.Copy);
         }
 
         /// <summary>
@@ -566,8 +566,8 @@ namespace Module.Business.Features.SchemeConfiguration.Views
         private void SchemeStepsDataGrid_CellEditEnding(object sender, DataGridCellEditEndingEventArgs e)
         {
             if (e.EditAction != DataGridEditAction.Commit ||
-                e.Column.SortMemberPath != nameof(SchemeWorkStepItem.Num) ||
-                e.Row.Item is not SchemeWorkStepItem workStep)
+                e.Column.SortMemberPath != nameof(SchemeBusinessStepItem.Num) ||
+                e.Row.Item is not SchemeBusinessStepItem businessStep)
             {
                 return;
             }
@@ -577,10 +577,10 @@ namespace Module.Business.Features.SchemeConfiguration.Views
                 textBox.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
             }
 
-            int targetNumber = workStep.Num;
+            int targetNumber = businessStep.Num;
             Dispatcher.BeginInvoke(
                 DispatcherPriority.Background,
-                new Action(() => ViewModel?.MoveSchemeStepToNumber(workStep, targetNumber)));
+                new Action(() => ViewModel?.MoveSchemeStepToNumber(businessStep, targetNumber)));
         }
 
         #if false

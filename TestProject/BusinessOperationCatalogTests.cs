@@ -1,3 +1,4 @@
+using Module.Business.Business;
 using Module.Business.Services.BusinessOperations;
 using Shared.Abstractions.Attributes;
 using Shared.Abstractions.Enum;
@@ -25,27 +26,30 @@ public class BusinessOperationCatalogTests
     {
         BusinessOperationDescriptor? operation = BusinessOperationCatalog
             .GetOperations("System")
-            .FirstOrDefault(item => item.OperationId == "StringtoHex");
+            .FirstOrDefault(item => item.OperationId == "GetCurrentUserName");
 
         Assert.That(operation, Is.Not.Null);
-        Assert.That(operation!.Parameters, Has.Count.EqualTo(1));
-        Assert.That(operation.Parameters[0].Name, Is.EqualTo("input"));
-        Assert.That(operation.Parameters[0].TypeName, Is.EqualTo("string"));
+        Assert.That(operation!.Parameters, Is.Empty);
+        Assert.That(operation.ReturnTypeName, Is.EqualTo("bool"));
     }
 
     [Test]
-    public async Task InvokeAsync_ForSystemMethod_ConvertsAndReturnsValue()
+    public async Task InvokeAsync_ForSystemMethod_WritesResultAndReturnsTrue()
     {
+        BusinessExecutionContext context = new();
         BusinessOperationInvocationResult result = await BusinessOperationInvoker.InvokeAsync(
             "System",
-            "StringtoHex",
-            new Dictionary<string, string>
-            {
-                ["input"] = "A"
-            });
+            "GetCurrentUserName",
+            new Dictionary<string, string>(),
+            null,
+            context);
 
-        Assert.That(result.IsSuccess, Is.True);
-        Assert.That(result.Result, Is.EqualTo("41"));
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(result.BusinessResult, Is.True);
+            Assert.That(context.Datas.ContainsKey("userName"), Is.True);
+        });
     }
 
     [Test]
@@ -69,15 +73,20 @@ public class BusinessOperationCatalogTests
         {
             CommunicationFactory.CreateCommunicationProtocol(config);
 
+            BusinessExecutionContext context = new();
             BusinessOperationInvocationResult result = await BusinessOperationInvoker.InvokeAsync(
                 CommuniactionType.TCPClient.ToString(),
                 "SendCurrentCommunication",
                 new Dictionary<string, string>(),
                 localName,
-                CancellationToken.None);
+                context);
 
-            Assert.That(result.IsSuccess, Is.True);
-            Assert.That(result.Result, Is.EqualTo(localName));
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.IsSuccess, Is.True);
+                Assert.That(result.BusinessResult, Is.True);
+                Assert.That(context.Datas["response"], Is.EqualTo(localName));
+            });
         }
         finally
         {
@@ -106,15 +115,20 @@ public class BusinessOperationCatalogTests
         {
             CommunicationFactory.CreateCommunicationProtocol(config);
 
+            BusinessExecutionContext context = new();
             BusinessOperationInvocationResult result = await BusinessOperationInvoker.InvokeAsync(
                 CommuniactionType.PLC.ToString(),
                 "ReadCurrentPlcValue",
                 new Dictionary<string, string>(),
                 localName,
-                CancellationToken.None);
+                context);
 
-            Assert.That(result.IsSuccess, Is.True);
-            Assert.That(result.Result, Is.EqualTo("123"));
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.IsSuccess, Is.True);
+                Assert.That(result.BusinessResult, Is.True);
+                Assert.That(context.Datas["value"], Is.EqualTo("123"));
+            });
         }
         finally
         {
@@ -123,23 +137,28 @@ public class BusinessOperationCatalogTests
     }
 
     [DeviceBusiness(CommuniactionType.TCPClient, "TCP客户端业务")]
-    private static class TcpClientBusiness
+    private sealed class TcpClientBusiness : BusinessOperationBase
     {
+
         [BusinessOperation("SendCurrentCommunication", "发送当前通信报文")]
-        public static string SendCurrentCommunication(ICommunication communication)
+        public bool SendCurrentCommunication(ICommunication communication)
         {
             SendReceiveModel model = new("PING");
-            return communication.Send(ref model) ? model.Result?.ToString() ?? string.Empty : string.Empty;
+            bool sent = communication.Send(ref model);
+            Context.SetValue("response", model.Result?.ToString() ?? string.Empty);
+            return sent;
         }
     }
 
     [DeviceBusiness(CommuniactionType.PLC, "PLC业务")]
-    private static class PlcBusiness
+    private sealed class PlcBusiness : BusinessOperationBase
     {
+
         [BusinessOperation("ReadCurrentPlcValue", "读取当前 PLC 值")]
-        public static string ReadCurrentPlcValue(IPlcCommunication plcCommunication)
+        public bool ReadCurrentPlcValue(IPlcCommunication plcCommunication)
         {
-            return plcCommunication.Read("D100", 1).Message;
+            Context.SetValue("value", plcCommunication.Read("D100", 1).Message);
+            return true;
         }
     }
 

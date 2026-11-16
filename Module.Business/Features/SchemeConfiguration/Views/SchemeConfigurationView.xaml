@@ -116,18 +116,18 @@
             </Border>
 
             <!-- 批量业务抽屉支持筛选并将内置业务拖入右侧方案业务表格。 -->
-            <Grid x:Name="BatchWorkStepDrawerHost"
+            <Grid x:Name="BatchBusinessStepDrawerHost"
                   Panel.ZIndex="33"
                   IsHitTestVisible="False"
                   Opacity="0">
                 <Border Background="#3A000000"
-                        MouseLeftButtonDown="BatchWorkStepDrawerBackdrop_MouseLeftButtonDown" />
+                        MouseLeftButtonDown="BatchBusinessStepDrawerBackdrop_MouseLeftButtonDown" />
 
                 <Border Width="400"
                         HorizontalAlignment="Left"
                         Style="{StaticResource DrawerBorderStyle}">
                     <Border.RenderTransform>
-                        <TranslateTransform x:Name="BatchWorkStepDrawerTranslateTransform" X="-56" />
+                        <TranslateTransform x:Name="BatchBusinessStepDrawerTranslateTransform" X="-56" />
                     </Border.RenderTransform>
 
                     <Grid>
@@ -144,23 +144,23 @@
                             <Button Margin="12,0,0,0"
                                     DockPanel.Dock="Right"
                                     Content="关闭"
-                                    Command="{Binding CloseBatchWorkStepDrawerCommand}"
+                                    Command="{Binding CloseBatchBusinessStepDrawerCommand}"
                                     Style="{StaticResource ActionButtonStyle}" />
                         </DockPanel>
 
                         <searchBox:SearchBox Grid.Row="1"
                                              Margin="0,16,0,16"
                                              PlaceholderText="搜索内置业务..."
-                                             Text="{Binding BatchWorkStepSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                             Text="{Binding BatchBusinessStepSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
-                        <ListBox x:Name="BatchWorkStepsListBox"
+                        <ListBox x:Name="BatchBusinessStepsListBox"
                                  Grid.Row="2"
                                  BorderThickness="0"
                                  Background="Transparent"
                                  ItemContainerStyle="{StaticResource ListBoxItemStyle}"
-                                 ItemsSource="{Binding BatchWorkStepsView}"
-                                 PreviewMouseLeftButtonDown="BatchWorkStepsListBox_PreviewMouseLeftButtonDown"
-                                 PreviewMouseMove="BatchWorkStepsListBox_PreviewMouseMove">
+                                 ItemsSource="{Binding BatchBusinessStepsView}"
+                                 PreviewMouseLeftButtonDown="BatchBusinessStepsListBox_PreviewMouseLeftButtonDown"
+                                 PreviewMouseMove="BatchBusinessStepsListBox_PreviewMouseMove">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <TextBlock Padding="4,8"
@@ -233,16 +233,16 @@
                                                     Orientation="Horizontal">
                                             <Button Margin="12,0,0,0"
                                                     Content="{DynamicResource 添加业务}"
-                                                    Command="{Binding AddWorkStepToSchemeCommand}"
+                                                    Command="{Binding AddBusinessStepToSchemeCommand}"
                                                     Style="{StaticResource PrimaryActionButtonStyle}" />
                                             <!-- 批量增加业务功能入口，当前仅提供内置业务浏览和筛选界面。 -->
                                             <Button Margin="12,0,0,0"
                                                     Content="批量增加业务"
-                                                    Command="{Binding OpenBatchWorkStepDrawerCommand}"
+                                                    Command="{Binding OpenBatchBusinessStepDrawerCommand}"
                                                     Style="{StaticResource PrimaryActionButtonStyle}" />
                                             <Button Margin="12,0,0,0"
                                                     Content="{DynamicResource 删除}"
-                                                    Command="{Binding RemoveWorkStepFromSchemeCommand}"
+                                                    Command="{Binding RemoveBusinessStepFromSchemeCommand}"
                                                     Style="{StaticResource ActionButtonStyle}" />
                                         </StackPanel>
                                     </DockPanel>
@@ -273,7 +273,7 @@
                                                 <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
                                                              Style="{StaticResource StructureContextMenuStyle}">
                                                     <MenuItem Header="{DynamicResource 添加业务}"
-                                                              Command="{Binding AddWorkStepToSchemeCommand}"
+                                                              Command="{Binding AddBusinessStepToSchemeCommand}"
                                                               Style="{StaticResource StructureContextMenuItemStyle}">
                                                         <MenuItem.Icon>
                                                             <Viewbox Width="32" Height="32">
@@ -285,7 +285,7 @@
                                                         </MenuItem.Icon>
                                                     </MenuItem>
                                                     <MenuItem Header="{DynamicResource 删除业务}"
-                                                              Command="{Binding RemoveWorkStepFromSchemeCommand}"
+                                                              Command="{Binding RemoveBusinessStepFromSchemeCommand}"
                                                               Style="{StaticResource StructureContextMenuItemStyle}">
                                                         <MenuItem.Icon>
                                                             <Viewbox Width="32" Height="32">
@@ -328,7 +328,7 @@
                                                 <DataGridTextColumn Width="1.45*"
                                                                     Header="{DynamicResource 业务名称}"
                                                                     IsReadOnly="True"
-                                                                    Binding="{Binding StepName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                                    Binding="{Binding DisplayName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                                     ElementStyle="{StaticResource CellTextBlockStyle}"
                                                                     EditingElementStyle="{StaticResource CellTextBoxStyle}" />
 
@@ -366,21 +366,21 @@
                                         </Canvas>
 
                                         <!-- 业务参数从页面下方向上滑入，编辑值直接绑定当前方案业务。 -->
-                                        <Grid x:Name="WorkStepParameterDrawerHost"
+                                        <Grid x:Name="BusinessStepParameterDrawerHost"
                                               Grid.ColumnSpan="3"
                                               Panel.ZIndex="32"
                                               Opacity="0"
                                               IsHitTestVisible="False">
                                             <Border Background="#3A000000"
-                                                    MouseLeftButtonDown="WorkStepParameterDrawerBackdrop_MouseLeftButtonDown" />
+                                                    MouseLeftButtonDown="BusinessStepParameterDrawerBackdrop_MouseLeftButtonDown" />
 
-                                            <Border x:Name="WorkStepParameterDrawerSheet"
-                                                    MaxHeight="{Binding ActualHeight, ElementName=WorkStepParameterDrawerHost}"
+                                            <Border x:Name="BusinessStepParameterDrawerSheet"
+                                                    MaxHeight="{Binding ActualHeight, ElementName=BusinessStepParameterDrawerHost}"
                                                     Padding="24"
                                                     VerticalAlignment="Bottom"
                                                     Style="{StaticResource DrawerBorderStyle}">
                                                 <Border.RenderTransform>
-                                                    <TranslateTransform x:Name="WorkStepParameterDrawerTranslateTransform" Y="56" />
+                                                    <TranslateTransform x:Name="BusinessStepParameterDrawerTranslateTransform" Y="56" />
                                                 </Border.RenderTransform>
 
                                                 <Grid>
@@ -398,11 +398,11 @@
                                                         </StackPanel>
                                                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                                                             <Button Content="{DynamicResource 关闭}"
-                                                                    Command="{Binding CloseWorkStepParameterDrawerCommand}"
+                                                                    Command="{Binding CloseBusinessStepParameterDrawerCommand}"
                                                                     Style="{StaticResource ActionButtonStyle}" />
                                                             <Button Margin="12,0,0,0"
                                                                     Content="{DynamicResource 保存}"
-                                                                    Click="SaveWorkStepParameterDrawerButton_Click"
+                                                                    Click="SaveBusinessStepParameterDrawerButton_Click"
                                                                     Style="{StaticResource PrimaryActionButtonStyle}" />
                                                         </StackPanel>
                                                     </DockPanel>
@@ -426,7 +426,7 @@
                                                                 <TextBox Margin="0,8,0,0"
                                                                          MinHeight="38"
                                                                          Style="{StaticResource InputTextBoxStyle}"
-                                                                         Text="{Binding EditingSchemeWorkStep.StepName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                                                         Text="{Binding EditingSchemeBusinessStep.DisplayName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                                             </StackPanel>
 
                                                             <StackPanel Grid.Column="2">
@@ -435,9 +435,9 @@
                                                                           MinHeight="38"
                                                                           Style="{StaticResource InputComboBoxStyle}"
                                                                           ItemContainerStyle="{StaticResource InputComboBoxItemStyle}"
-                                                                          SelectionChanged="WorkStepTypeComboBox_SelectionChanged"
-                                                                          ItemsSource="{Binding WorkStepTypes}"
-                                                                          SelectedItem="{Binding EditingSchemeWorkStep.StepType, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                                                          SelectionChanged="BusinessNameComboBox_SelectionChanged"
+                                                                          ItemsSource="{Binding BusinessNameOptions}"
+                                                                          SelectedItem="{Binding EditingSchemeBusinessStep.BusinessName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                                             </StackPanel>
                                                         </Grid>
 
@@ -456,7 +456,7 @@
                                                                          Margin="0,8,0,0"
                                                                          MinHeight="38"
                                                                          Style="{StaticResource InputTextBoxStyle}"
-                                                                         Text="{Binding EditingSchemeWorkStep.Num, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                                                         Text="{Binding EditingSchemeBusinessStep.Num, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                                             </StackPanel>
 
                                                             <StackPanel Grid.Column="2">
@@ -465,8 +465,8 @@
                                                                          Margin="0,8,0,0"
                                                                          MinHeight="38"
                                                                          Style="{StaticResource InputTextBoxStyle}"
-                                                                         IsEnabled="{Binding EditingSchemeWorkStep.IsReTestEnabled}"
-                                                                         Text="{Binding EditingSchemeWorkStep.ReTestCount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                                                         IsEnabled="{Binding EditingSchemeBusinessStep.IsReTestEnabled}"
+                                                                         Text="{Binding EditingSchemeBusinessStep.ReTestCount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                                             </StackPanel>
 
                                                             <StackPanel Grid.Column="3"
@@ -476,12 +476,12 @@
                                                                         Margin="24,0,0,0">
                                                                 <CheckBox VerticalAlignment="Center"
                                                                           Content="启用 NG 重测"
-                                                                          IsChecked="{Binding EditingSchemeWorkStep.IsReTestEnabled, Mode=TwoWay}" />
+                                                                          IsChecked="{Binding EditingSchemeBusinessStep.IsReTestEnabled, Mode=TwoWay}" />
                                                                 <CheckBox Margin="0,10,0,0"
                                                                           VerticalAlignment="Center"
                                                                           Content="重测是否弹窗"
-                                                                          IsEnabled="{Binding EditingSchemeWorkStep.IsReTestEnabled}"
-                                                                          IsChecked="{Binding EditingSchemeWorkStep.IsConfirmReTest, Mode=TwoWay}" />
+                                                                          IsEnabled="{Binding EditingSchemeBusinessStep.IsReTestEnabled}"
+                                                                          IsChecked="{Binding EditingSchemeBusinessStep.IsConfirmReTest, Mode=TwoWay}" />
                                                             </StackPanel>
                                                         </Grid>
                                                     </Grid>
@@ -519,7 +519,7 @@
                                                   AutoGenerateColumns="False"
                                                   HorizontalScrollBarVisibility="Disabled"
                                                   IsReadOnly="False"
-                                                  ItemsSource="{Binding WorkStepInputParameters}"
+                                                  ItemsSource="{Binding BusinessStepInputParameters}"
                                                   RowStyle="{StaticResource ParameterUsageDataGridRowStyle}"
                                                   Style="{StaticResource ColumnsDataGridStyle}">
                                             <DataGrid.Columns>
@@ -557,7 +557,7 @@
                                                   AutoGenerateColumns="False"
                                                   HorizontalScrollBarVisibility="Disabled"
                                                   IsReadOnly="False"
-                                                  ItemsSource="{Binding WorkStepReturnParameters}"
+                                                  ItemsSource="{Binding BusinessStepReturnParameters}"
                                                   RowStyle="{StaticResource ParameterUsageDataGridRowStyle}"
                                                   Style="{StaticResource ColumnsDataGridStyle}">
                                             <DataGrid.Columns>

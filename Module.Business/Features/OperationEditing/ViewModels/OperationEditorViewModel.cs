@@ -1,5 +1,7 @@
 using ControlLibrary;
 using ControlLibrary.Controls.MessageDialog;
+using Module.Business.Features.BusinessConfiguration.Services;
+using Module.Business.Features.BusinessConfiguration.ViewModels.PresentationModels;
 using Module.Business.Features.OperationEditing.Models;
 using Module.Business.Features.OperationEditing.Services;
 using Module.Business.Features.OperationEditing.ViewModels.PresentationModels;
@@ -28,6 +30,11 @@ public sealed class OperationEditorViewModel : ViewModelProperties
 
     // 记录已订阅属性变化的返回参数，编辑对象切换时用于完整解除事件，避免旧对象继续影响当前弹框。
     private readonly HashSet<ReturnValue> _trackedReturnParameters = new();
+
+    // 进入业务模式时读取业务配置的缓存：业务名 → (业务值清单, 返回值键清单)，供选中业务后重建镜像参数行。
+    private readonly Dictionary<string, (IReadOnlyList<string> InputValues, IReadOnlyList<string> ReturnValueKeys)> _businessOptionCache =
+        new(StringComparer.OrdinalIgnoreCase);
+
     private InputParameter? _selectedEditingInvokeParameter;
     private ReturnValue? _selectedEditingReturnParameter;
     private bool _isInitializingOperationDrawer;
@@ -160,6 +167,9 @@ public sealed class OperationEditorViewModel : ViewModelProperties
 
     public bool IsSystemOperationSelected => IsSystemOperationObject(EditingOperation.OperationObjectName);
 
+    /// <summary>当前编辑步骤是否为嵌套业务执行（输入/返回参数以业务内部清单镜像填充）。</summary>
+    public bool IsBusinessOperationSelected => IsBusinessOperationObject(EditingOperation.OperationObjectName);
+
     public bool IsOpen
     {
         get => _isOpen;
@@ -277,6 +287,7 @@ public sealed class OperationEditorViewModel : ViewModelProperties
         {
             OnPropertyChanged(nameof(IsLuaOperationSelected));
             OnPropertyChanged(nameof(IsSystemOperationSelected));
+            OnPropertyChanged(nameof(IsBusinessOperationSelected));
         }
 
         EditorStateChanged?.Invoke(this, new PropertyChangedEventArgs(e.PropertyName));
@@ -303,6 +314,16 @@ public sealed class OperationEditorViewModel : ViewModelProperties
 
         // 返回值键只有在指定返回值集合名后才能形成可供后续步骤引用的完整名称。
         // Lua 脚本中未解析到返回键时不要求填写集合名。
+        if (IsBusinessOperationSelected && string.IsNullOrWhiteSpace(EditingOperation.PCommandName))
+        {
+            MessageDialog.Show(
+                "当前步骤为嵌套业务执行，请先选择要执行的业务。",
+                "保存步骤",
+                MessageDialogButtons.Ok,
+                MessageDialogIcon.Warning);
+            return;
+        }
+
         bool hasReturnValueKey = (IsLuaOperationSelected ? luaReturnValues : EditingOperation.ReturnValues)
             .Any(returnValue => !string.IsNullOrWhiteSpace(returnValue.ReturnParameterName));
         if (hasReturnValueKey && string.IsNullOrWhiteSpace(EditingOperation.ReturnValue))
@@ -437,7 +458,7 @@ public sealed class OperationEditorViewModel : ViewModelProperties
     /// </summary>
     public ObservableCollection<InputParameter> CreateDefaultOperationParameters(WorkStepOperation operation)
     {
-        if (operation is null || IsLuaOperationObject(operation.OperationObjectName))
+        if (operation is null || IsLuaOperationObject(operation.OperationObjectName) || IsBusinessOperationObject(operation.OperationObjectName))
         {
             return new ObservableCollection<InputParameter>();
         }
@@ -522,6 +543,14 @@ public sealed class OperationEditorViewModel : ViewModelProperties
         return string.Equals(operationObject?.Trim(), "Lua", StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>
+    /// 判断操作对象是否表示嵌套业务执行（命令即业务配置名称）。
+    /// </summary>
+    public static bool IsBusinessOperationObject(string? operationObject)
+    {
+        return string.Equals(operationObject?.Trim(), "业务", StringComparison.OrdinalIgnoreCase);
+    }
+
     #endregion
 
     /// <summary>
@@ -559,7 +588,11 @@ public sealed class OperationEditorViewModel : ViewModelProperties
             }
             else if (propertyName == nameof(EditingOperation.PCommandName))
             {
-                if (!IsSystemOperationSelected && !IsLuaOperationSelected)
+                if (IsBusinessOperationSelected)
+                {
+                    RefreshBusinessMirrorRows();
+                }
+                else if (!IsSystemOperationSelected && !IsLuaOperationSelected)
                 {
                     RefreshProtocolCommandParameters();
                 }
@@ -580,7 +613,7 @@ public sealed class OperationEditorViewModel : ViewModelProperties
     /// </summary>
     private void RefreshOperationObjectOptions()
     {
-        IEnumerable<string> options = new[] { "System", "Lua" }
+        IEnumerable<string> options = new[] { "System", "Lua", "业务" }
             .Concat(OperationConfigurationStore.LoadDeviceNames());
         ReplaceStringOptions(OperationObjectOptions, options);
         if (string.IsNullOrWhiteSpace(EditingOperation.OperationObjectName) || !OperationObjectOptions.Contains(EditingOperation.OperationObjectName))
@@ -604,6 +637,10 @@ public sealed class OperationEditorViewModel : ViewModelProperties
         {
             case "Lua":
                 InvokeMethodOptions.Add("Lua");
+                break;
+            case "业务":
+                LoadBusinessOptions();
+                RefreshBusinessMirrorRows();
                 break;
             case "System":
                 foreach (BusinessOperationDescriptor operation in BusinessOperationCatalog.GetOperations("System"))
@@ -668,6 +705,99 @@ public sealed class OperationEditorViewModel : ViewModelProperties
         // 方法集合填充完成后通知视图恢复当前步骤对应的选中行。
         // 方法集合始终返回同一个实例，额外通知宿主刷新当前方法的选中状态。
         OnPropertyChanged(nameof(StationOperationMethodCollection));
+    }
+
+    /// <summary>读取业务配置：填充业务方法列表，并缓存各业务的业务值与返回值键清单。</summary>
+    private void LoadBusinessOptions()
+    {
+        _businessOptionCache.Clear();
+        foreach (BusinessProfile business in BusinessConfigurationStore.Load())
+        {
+            string businessName = business.Name?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(businessName) || _businessOptionCache.ContainsKey(businessName))
+            {
+                continue;
+            }
+
+            IReadOnlyList<string> inputValues = business.Operations
+                .SelectMany(operation => operation.Parameters)
+                .Where(parameter => string.Equals(parameter.ParameterType?.Trim(), "业务值", StringComparison.OrdinalIgnoreCase))
+                .Select(parameter => parameter.Value?.Trim() ?? string.Empty)
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            IReadOnlyList<string> returnValueKeys = business.Operations
+                .SelectMany(operation => operation.ReturnValues
+                    .Where(returnValue => !string.IsNullOrWhiteSpace(operation.ReturnValue) &&
+                                          !string.IsNullOrWhiteSpace(returnValue.ReturnParameterName))
+                    .Select(returnValue => $"{operation.ReturnValue.Trim()}_{returnValue.ReturnParameterName.Trim()}"))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            _businessOptionCache[businessName] = (inputValues, returnValueKeys);
+
+            InvokeMethodOptions.Add(businessName);
+            StationOperationMethodCollection.Add(new StationOperationMethodItem
+            {
+                Kind = "业务",
+                OperationType = "业务",
+                OperationObject = "业务",
+                InvokeMethod = businessName,
+                Summary = $"执行业务：{businessName}",
+                ParameterCount = inputValues.Count
+            });
+        }
+    }
+
+    /// <summary>
+    /// 按当前选中的业务名称重建镜像行：输入参数 = 该业务的业务值（期望入参）清单，
+    /// 返回参数 = 该业务内部产生的返回值键。镜像行作为初始填充落盘，用户可在表格中继续编辑。
+    /// 业务不存在或未选中时清空镜像行。
+    /// </summary>
+    private void RefreshBusinessMirrorRows()
+    {
+        EditingOperation.Parameters.Clear();
+        EditingOperation.ReturnValues.Clear();
+        if (TryGetBusinessMirrorOptions(out (IReadOnlyList<string> InputValues, IReadOnlyList<string> ReturnValueKeys) options))
+        {
+            int parameterNum = 1;
+            foreach (string inputValue in options.InputValues)
+            {
+                EditingOperation.Parameters.Add(new InputParameter
+                {
+                    Num = parameterNum++,
+                    ParameterType = "业务值",
+                    ParameterName = inputValue,
+                    Value = inputValue,
+                    Description = inputValue
+                });
+            }
+
+            int returnNum = 1;
+            foreach (string returnValueKey in options.ReturnValueKeys)
+            {
+                EditingOperation.ReturnValues.Add(new ReturnValue
+                {
+                    Num = returnNum++,
+                    ReturnParameterName = returnValueKey
+                });
+            }
+        }
+
+        SelectedEditingInvokeParameter = EditingOperation.Parameters.FirstOrDefault();
+        SelectedEditingReturnParameter = EditingOperation.ReturnValues.FirstOrDefault();
+    }
+
+    /// <summary>尝试取得当前选中业务名的镜像数据；未选中业务或业务不存在时返回 false。</summary>
+    private bool TryGetBusinessMirrorOptions(out (IReadOnlyList<string> InputValues, IReadOnlyList<string> ReturnValueKeys) options)
+    {
+        string businessName = EditingOperation.PCommandName?.Trim() ?? string.Empty;
+        if (!string.IsNullOrWhiteSpace(businessName))
+        {
+            return _businessOptionCache.TryGetValue(businessName, out options);
+        }
+
+        options = default;
+        return false;
     }
 
     /// <summary>

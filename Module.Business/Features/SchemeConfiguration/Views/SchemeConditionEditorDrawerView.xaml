@@ -68,7 +68,7 @@
                                HorizontalAlignment="Right"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource AppMutedTextBrush}">
-                        <Run Text="{Binding Editor.WorkStepCount, ElementName=Root, Mode=OneWay}" />
+                        <Run Text="{Binding Editor.BusinessStepCount, ElementName=Root, Mode=OneWay}" />
                         <Run Text=" 个业务 · 输入 " />
                         <Run Text="{Binding Editor.InputParameterCount, ElementName=Root, Mode=OneWay}" />
                         <Run Text=" · 返回 " />
@@ -141,7 +141,7 @@
                                                 BorderBrush="{DynamicResource TabItemBorderBrush}"
                                                 BorderThickness="0,0,1,1">
                                             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                <TextBlock FontWeight="SemiBold" Text="{Binding WorkStepName}" TextAlignment="Center" />
+                                                <TextBlock FontWeight="SemiBold" Text="{Binding DisplayTitle}" TextAlignment="Center" />
                                                 <TextBlock Margin="0,5,0,0"
                                                            Foreground="{DynamicResource AppMutedTextBrush}"
                                                            Text="{Binding ParameterSummary}"

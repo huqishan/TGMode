@@ -42,14 +42,14 @@ public sealed class GetBusinessSchemesRequestHandler
                 scheme.Id,
                 scheme.SchemeName,
                 scheme.Steps
-                    .Select((step, index) => new BusinessSchemeWorkStepInfo(
+                    .Select((step, index) => new BusinessSchemeStepInfo(
                         step.Id,
                         index + 1,
-                        ResolveWorkStepName(step),
-                        step.StepName,
+                        ResolveStepDisplayName(step),
+                        step.BusinessName,
                         workSteps.FirstOrDefault(workStep => string.Equals(
                             workStep.Name,
-                            step.StepType,
+                            step.BusinessName,
                             StringComparison.OrdinalIgnoreCase))?.OperationCount ?? 0))
                     .ToList()))
             .ToList();
@@ -62,13 +62,13 @@ public sealed class GetBusinessSchemesRequestHandler
     #region 名称解析
 
     /// <summary>
-    /// 解析方案业务显示名称，优先使用业务模板名。
+    /// 解析方案业务步骤的显示名称。
     /// </summary>
-    /// <param name="step">方案业务配置。</param>
-    /// <returns>用于展示的业务名称。</returns>
-    private static string ResolveWorkStepName(SchemeWorkStepItem step)
+    /// <param name="step">方案业务步骤配置。</param>
+    /// <returns>用于展示的步骤显示名。</returns>
+    private static string ResolveStepDisplayName(SchemeBusinessStepItem step)
     {
-        return step.StepName;
+        return step.DisplayName;
     }
 
     #endregion

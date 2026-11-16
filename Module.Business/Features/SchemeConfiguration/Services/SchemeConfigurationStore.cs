@@ -143,116 +143,6 @@ public static class SchemeConfigurationStore
 
     #endregion
 
-    #region 业务与操作规范化
-
-    /// <summary>
-    /// 规范化单个业务操作。
-    /// </summary>
-    /// <param name="operation">原始业务操作。</param>
-    /// <returns>规范化后的业务操作。</returns>
-    private static WorkStepOperation NormalizeOperation(WorkStepOperation operation)
-    {
-        string operationObject = ResolveOperationObject(operation);
-        bool isLuaOperation = IsLuaOperationObject(operationObject);
-
-        string pCommandName = isLuaOperation
-            ? operation.PCommandName?.Trim() ?? string.Empty
-            : string.IsNullOrWhiteSpace(operation.PCommandName)
-                ? operationObject
-                : operation.PCommandName.Trim();
-
-        ObservableCollection<InputParameter> parameters = isLuaOperation
-            ? new ObservableCollection<InputParameter>()
-            : new ObservableCollection<InputParameter>(
-                operation.Parameters
-                    .Where(parameter => parameter is not null)
-                    .Select((parameter, index) => NormalizeInputParameter(parameter, index))
-                    .OrderBy(parameter => parameter.Num));
-
-        ObservableCollection<ReturnValue> returnValues = isLuaOperation
-            ? new ObservableCollection<ReturnValue>()
-            : new ObservableCollection<ReturnValue>(
-                operation.ReturnValues
-                    .Where(rv => rv is not null)
-                    .Select(NormalizeReturnValue));
-
-        return new WorkStepOperation
-        {
-            Id = string.IsNullOrWhiteSpace(operation.Id) ? Guid.NewGuid().ToString("N") : operation.Id.Trim(),
-            OperationObjectName = operationObject,
-            PCommandName = pCommandName,
-            ReturnValue = operation.ReturnValue?.Trim() ?? string.Empty,
-            LuaScript = isLuaOperation ? operation.LuaScript ?? string.Empty : string.Empty,
-            Summary = operation.Summary?.Trim() ?? string.Empty,
-            DelayMilliseconds = Math.Max(0, operation.DelayMilliseconds),
-            IsEditParameter = operation.IsEditParameter,
-            Parameters = parameters,
-            ReturnValues = returnValues,
-            ConditionExecution = operation.ConditionExecution?.Clone() ?? new ConditionExecution()
-        };
-    }
-
-    /// <summary>
-    /// 根据旧版和新版字段解析操作对象。
-    /// </summary>
-    /// <param name="operation">需要解析的业务操作。</param>
-    /// <returns>标准化操作对象名称。</returns>
-    private static string ResolveOperationObject(WorkStepOperation operation)
-    {
-        if (IsLuaOperationObject(operation.OperationObjectName))
-        {
-            return "Lua";
-        }
-
-        if (IsNormalizedSystemOperationObject(operation.OperationObjectName))
-        {
-            return "System";
-        }
-
-        return string.IsNullOrWhiteSpace(operation.OperationObjectName)
-            ? "System"
-            : operation.OperationObjectName.Trim();
-    }
-
-    /// <summary>
-    /// 规范化输入参数并补齐序号和名称。
-    /// </summary>
-    /// <param name="parameter">原始输入参数。</param>
-    /// <param name="index">参数所在索引。</param>
-    /// <returns>规范化后的输入参数。</returns>
-    private static InputParameter NormalizeInputParameter(InputParameter parameter, int index)
-    {
-        return new InputParameter
-        {
-            Id = string.IsNullOrWhiteSpace(parameter.Id) ? Guid.NewGuid().ToString("N") : parameter.Id.Trim(),
-            Num = parameter.Num <= 0 ? index + 1 : parameter.Num,
-            ParameterName = string.IsNullOrWhiteSpace(parameter.ParameterName)
-                ? parameter.ParameterType?.Trim() ?? string.Empty
-                : parameter.ParameterName.Trim(),
-            ParameterType = string.IsNullOrWhiteSpace(parameter.ParameterType) ? "设置值" : parameter.ParameterType.Trim(),
-            Value = parameter.Value?.Trim() ?? string.Empty,
-            Description = parameter.Description?.Trim() ?? string.Empty
-        };
-    }
-
-    /// <summary>
-    /// 规范化返回值并补齐标识。
-    /// </summary>
-    /// <param name="rv">原始返回值。</param>
-    /// <returns>规范化后的返回值。</returns>
-    private static ReturnValue NormalizeReturnValue(ReturnValue rv)
-    {
-        return new ReturnValue
-        {
-            Id = string.IsNullOrWhiteSpace(rv.Id) ? Guid.NewGuid().ToString("N") : rv.Id.Trim(),
-            ReturnParameterName = rv.ReturnParameterName?.Trim() ?? string.Empty,
-            IsShowView = rv.IsShowView,
-            ViewDataName = rv.ViewDataName?.Trim() ?? string.Empty
-        };
-    }
-
-    #endregion
-
     #region 方案内容规范化
     /// <summary>
     /// 规范化方案集合。
@@ -273,15 +163,15 @@ public static class SchemeConfigurationStore
                 string.IsNullOrWhiteSpace(scheme.SchemeName) ? $"方案 {index}" : scheme.SchemeName.Trim(),
                 usedSchemeNames);
 
-            ObservableCollection<SchemeWorkStepItem> normalizedSteps = new();
-            foreach (SchemeWorkStepItem step in scheme.Steps.Where(step => step is not null))
+            ObservableCollection<SchemeBusinessStepItem> normalizedSteps = new();
+            foreach (SchemeBusinessStepItem step in scheme.Steps.Where(step => step is not null))
             {
-                SchemeWorkStepItem normalizedStep = step.Clone();
+                SchemeBusinessStepItem normalizedStep = step.Clone();
                 normalizedStep.Id = string.IsNullOrWhiteSpace(step.Id) ? Guid.NewGuid().ToString("N") : step.Id.Trim();
 
-                if (string.IsNullOrWhiteSpace(normalizedStep.StepName))
+                if (string.IsNullOrWhiteSpace(normalizedStep.DisplayName))
                 {
-                    normalizedStep.StepName = $"业务 {normalizedSteps.Count + 1}";
+                    normalizedStep.DisplayName = $"业务 {normalizedSteps.Count + 1}";
                 }
 
                 normalizedSteps.Add(normalizedStep);
@@ -293,41 +183,6 @@ public static class SchemeConfigurationStore
             scheme.AcceptChanges();
             index++;
         }
-    }
-
-    #endregion
-
-    #region 操作类型判断
-
-    /// <summary>
-    /// 判断操作对象是否表示系统操作。
-    /// </summary>
-    /// <param name="operationObject">操作对象文本。</param>
-    /// <returns>是系统操作对象时返回 true。</returns>
-    private static bool IsSystemOperationObject(string? operationObject)
-    {
-        return string.Equals(operationObject?.Trim(), "System", StringComparison.OrdinalIgnoreCase) ||
-               string.Equals(operationObject?.Trim(), "系统", StringComparison.OrdinalIgnoreCase);
-    }
-
-    /// <summary>
-    /// 判断操作对象是否表示已规范化的系统操作。
-    /// </summary>
-    /// <param name="operationObject">操作对象文本。</param>
-    /// <returns>是系统操作对象时返回 true。</returns>
-    private static bool IsNormalizedSystemOperationObject(string? operationObject)
-    {
-        return IsSystemOperationObject(operationObject);
-    }
-
-    /// <summary>
-    /// 判断操作对象是否为 Lua 操作。
-    /// </summary>
-    /// <param name="operationObject">操作对象文本。</param>
-    /// <returns>是 Lua 操作时返回 true。</returns>
-    private static bool IsLuaOperationObject(string? operationObject)
-    {
-        return string.Equals(operationObject?.Trim(), "Lua", StringComparison.OrdinalIgnoreCase);
     }
 
     #endregion

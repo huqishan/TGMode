@@ -1,3 +1,4 @@
+using Module.Business.Services.BusinessOperations;
 using Shared.Abstractions.Attributes;
 using Shared.Abstractions.Enum;
 using Shared.Abstractions.ICommunication;
@@ -5,15 +6,23 @@ using System;
 using System.Globalization;
 using System.Linq;
 using System.Threading;
-using System.Threading.Tasks;
 
 namespace Module.Business.Business;
 
+/// <summary>
+/// 西门子 S7 业务：提供基于 PLC 通信的地址等待等操作。
+/// </summary>
 [DeviceBusiness(CommuniactionType.PLC, "西门子 S7")]
-public static class S7Business
+internal class S7Business : BusinessOperationBase
 {
+
+    /// <summary>
+    /// 同步轮询读取 PLC 地址，直到条件满足或超时。
+    /// 条件满足返回 true；超时返回 false 并设置 ErrorMessage。
+    /// 判定结果同时写入返回值键“matched”。
+    /// </summary>
     [BusinessOperation("WaitAddressUntil", "等待地址满足条件")]
-    public static async Task<bool> WaitAddressUntil(
+    public bool WaitAddressUntil(
         IPlcCommunication plcCommunication,
         [BusinessParam("地址")] string address,
         [BusinessParam("数据类型")] string dataType,
@@ -32,21 +41,26 @@ public static class S7Business
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            PlcReadResult readResult = await plcCommunication
-                .ReadAsync(address, 1, plcDataType, cancellationToken)
-                .ConfigureAwait(false);
+            PlcReadResult readResult = plcCommunication.Read(address, 1, plcDataType);
 
             if (readResult.IsSuccess && IsConditionMatched(readResult.Message, judge, expectedValue))
             {
+                Context.SetValue("matched", true.ToString());
                 return true;
             }
 
             if (DateTimeOffset.UtcNow >= deadline)
             {
+                Context.SetValue("matched", false.ToString());
+                ErrorMessage = $"等待地址 {address} 满足条件超时（{normalizedTimeout}ms）。";
                 return false;
             }
 
-            await Task.Delay(normalizedInterval, cancellationToken).ConfigureAwait(false);
+            // 可取消的同步等待：令牌触发时立即返回，否则等待一个轮询间隔。
+            if (cancellationToken.WaitHandle.WaitOne(normalizedInterval))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
         }
     }
 

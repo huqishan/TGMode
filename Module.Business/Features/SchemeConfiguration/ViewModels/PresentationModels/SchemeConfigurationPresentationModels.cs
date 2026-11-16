@@ -13,9 +13,9 @@ using System.Threading.Tasks;
 namespace Module.Business.Features.SchemeConfiguration.ViewModels.PresentationModels
 {
     /// <summary>
-    /// 方案业务抽屉中的内置业务参数展示行。
+    /// 方案业务抽屉中的业务参数展示行。
     /// </summary>
-    public sealed class SchemeWorkStepParameterItem : ViewModelProperties
+    public sealed class SchemeBusinessStepParameterItem : ViewModelProperties
     {
         private string _name = string.Empty;
         private string _value = string.Empty;
@@ -43,7 +43,7 @@ namespace Module.Business.Features.SchemeConfiguration.ViewModels.PresentationMo
         public bool IsUsed { get => _isUsed; set => SetField(ref _isUsed, value, true); }
 
         /// <summary>创建参数配置副本。</summary>
-        public SchemeWorkStepParameterItem Clone() => new()
+        public SchemeBusinessStepParameterItem Clone() => new()
         {
             Name = Name,
             Value = Value,
@@ -72,7 +72,7 @@ namespace Module.Business.Features.SchemeConfiguration.ViewModels.PresentationMo
         #region 构造与属性
 
         public SchemeConditionEditorItem(
-            SchemeWorkStepParameterItem parameter,
+            SchemeBusinessStepParameterItem parameter,
             bool isInputParameter)
         {
             ArgumentNullException.ThrowIfNull(parameter);
@@ -122,17 +122,17 @@ namespace Module.Business.Features.SchemeConfiguration.ViewModels.PresentationMo
     /// <summary>
     /// 判断条件表格中的业务分组，业务信息作为纵向合并单元格显示。
     /// </summary>
-    public sealed class SchemeConditionWorkStepGroup
+    public sealed class SchemeConditionBusinessGroup
     {
-        public SchemeConditionWorkStepGroup(SchemeWorkStepItem source, IEnumerable<SchemeConditionEditorItem> items)
+        public SchemeConditionBusinessGroup(SchemeBusinessStepItem source, IEnumerable<SchemeConditionEditorItem> items)
         {
             Source = source ?? throw new ArgumentNullException(nameof(source));
             Items = new ObservableCollection<SchemeConditionEditorItem>(items ?? Enumerable.Empty<SchemeConditionEditorItem>());
         }
 
-        internal SchemeWorkStepItem Source { get; }
+        internal SchemeBusinessStepItem Source { get; }
 
-        public string WorkStepName => $"{Source.Num:00} {Source.StepName}";
+        public string DisplayTitle => $"{Source.Num:00} {Source.DisplayName}";
 
         public string ParameterSummary =>
             $"输入 {Items.Count(item => item.IsInputParameter)} · 返回 {Items.Count(item => item.IsReturnParameter)}";
@@ -150,7 +150,7 @@ namespace Module.Business.Features.SchemeConfiguration.ViewModels.PresentationMo
         private string _id = Guid.NewGuid().ToString("N");
         private string _schemeName = "方案 1";
         private DateTime _lastModifiedAt = DateTime.Now;
-        private ObservableCollection<SchemeWorkStepItem> _steps = new();
+        private ObservableCollection<SchemeBusinessStepItem> _steps = new();
         private bool _isModified;
 
         #endregion
@@ -209,7 +209,7 @@ namespace Module.Business.Features.SchemeConfiguration.ViewModels.PresentationMo
         /// <summary>
         /// 业务项集合
         /// </summary>
-        public ObservableCollection<SchemeWorkStepItem> Steps
+        public ObservableCollection<SchemeBusinessStepItem> Steps
         {
             get => _steps;
             set
@@ -220,7 +220,7 @@ namespace Module.Business.Features.SchemeConfiguration.ViewModels.PresentationMo
                 }
 
                 DetachSteps(_steps);
-                _steps = value ?? new ObservableCollection<SchemeWorkStepItem>();
+                _steps = value ?? new ObservableCollection<SchemeBusinessStepItem>();
                 AttachSteps(_steps);
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(StepCount));
@@ -244,20 +244,20 @@ namespace Module.Business.Features.SchemeConfiguration.ViewModels.PresentationMo
 
         #region 集合通知
 
-        private void AttachSteps(ObservableCollection<SchemeWorkStepItem> steps)
+        private void AttachSteps(ObservableCollection<SchemeBusinessStepItem> steps)
         {
             steps.CollectionChanged += Steps_CollectionChanged;
-            foreach (SchemeWorkStepItem step in steps)
+            foreach (SchemeBusinessStepItem step in steps)
             {
                 step.PropertyChanged += Step_PropertyChanged;
             }
 
         }
 
-        private void DetachSteps(ObservableCollection<SchemeWorkStepItem> steps)
+        private void DetachSteps(ObservableCollection<SchemeBusinessStepItem> steps)
         {
             steps.CollectionChanged -= Steps_CollectionChanged;
-            foreach (SchemeWorkStepItem step in steps)
+            foreach (SchemeBusinessStepItem step in steps)
             {
                 step.PropertyChanged -= Step_PropertyChanged;
             }
@@ -274,7 +274,7 @@ namespace Module.Business.Features.SchemeConfiguration.ViewModels.PresentationMo
 
             if (e.NewItems is not null)
             {
-                foreach (SchemeWorkStepItem step in e.NewItems.OfType<SchemeWorkStepItem>())
+                foreach (SchemeBusinessStepItem step in e.NewItems.OfType<SchemeBusinessStepItem>())
                 {
                     step.PropertyChanged += Step_PropertyChanged;
                 }
@@ -282,7 +282,7 @@ namespace Module.Business.Features.SchemeConfiguration.ViewModels.PresentationMo
 
             if (e.OldItems is not null)
             {
-                foreach (SchemeWorkStepItem step in e.OldItems.OfType<SchemeWorkStepItem>())
+                foreach (SchemeBusinessStepItem step in e.OldItems.OfType<SchemeBusinessStepItem>())
                 {
                     step.PropertyChanged -= Step_PropertyChanged;
                 }
@@ -295,11 +295,11 @@ namespace Module.Business.Features.SchemeConfiguration.ViewModels.PresentationMo
 
         private void Step_PropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName is nameof(SchemeWorkStepItem.StepName)
-                or nameof(SchemeWorkStepItem.IsStartupEnabled)
-                or nameof(SchemeWorkStepItem.IsReTestEnabled)
-                or nameof(SchemeWorkStepItem.ReTestCount)
-                or nameof(SchemeWorkStepItem.IsConfirmReTest))
+            if (e.PropertyName is nameof(SchemeBusinessStepItem.DisplayName)
+                or nameof(SchemeBusinessStepItem.IsStartupEnabled)
+                or nameof(SchemeBusinessStepItem.IsReTestEnabled)
+                or nameof(SchemeBusinessStepItem.ReTestCount)
+                or nameof(SchemeBusinessStepItem.IsConfirmReTest))
             {
                 OnPropertyChanged(nameof(Steps));
                 MarkModified();
@@ -317,7 +317,7 @@ namespace Module.Business.Features.SchemeConfiguration.ViewModels.PresentationMo
                 Id = Id,
                 SchemeName = SchemeName,
                 LastModifiedAt = LastModifiedAt,
-                Steps = new ObservableCollection<SchemeWorkStepItem>(Steps.Select(step => step.Clone()))
+                Steps = new ObservableCollection<SchemeBusinessStepItem>(Steps.Select(step => step.Clone()))
             };
 
             if (!IsModified)
@@ -373,23 +373,23 @@ namespace Module.Business.Features.SchemeConfiguration.ViewModels.PresentationMo
     }
 
     /// <summary>
-    /// 方案中的业务项
+    /// 方案中的业务步骤项：引用一个已配置业务，并承载启用、重测等执行配置。
     /// </summary>
-    public sealed class SchemeWorkStepItem : ViewModelProperties
+    public sealed class SchemeBusinessStepItem : ViewModelProperties
     {
         #region 私有字段
 
         private string _id = Guid.NewGuid().ToString("N");
         private int _num = 1;
-        private string _stepName = string.Empty;
-        private string _stepType = "初始化";
+        private string _displayName = string.Empty;
+        private string _businessName = "初始化";
         private bool _isChecked;
         private bool _isStartupEnabled = true;
         private bool _isReTestEnabled;
         private int _reTestCount = 1;
         private bool _isConfirmReTest;
-        private ObservableCollection<SchemeWorkStepParameterItem> _inputParameters = new();
-        private ObservableCollection<SchemeWorkStepParameterItem> _returnParameters = new();
+        private ObservableCollection<SchemeBusinessStepParameterItem> _inputParameters = new();
+        private ObservableCollection<SchemeBusinessStepParameterItem> _returnParameters = new();
 
         #endregion
 
@@ -414,21 +414,21 @@ namespace Module.Business.Features.SchemeConfiguration.ViewModels.PresentationMo
         }
 
         /// <summary>
-        /// 业务名称
+        /// 业务步骤显示名称（用户自定义标签，用于日志与界面展示，不参与执行定位）。
         /// </summary>
-        public string StepName
+        public string DisplayName
         {
-            get => _stepName;
-            set => SetField(ref _stepName, value ?? string.Empty, true);
+            get => _displayName;
+            set => SetField(ref _displayName, value ?? string.Empty, true);
         }
 
         /// <summary>
-        /// 业务类型。
+        /// 所引用业务的名称（执行键，按此名称加载业务配置执行）。
         /// </summary>
-        public string StepType
+        public string BusinessName
         {
-            get => _stepType;
-            set => SetField(ref _stepType, value ?? string.Empty, true);
+            get => _businessName;
+            set => SetField(ref _businessName, value ?? string.Empty, true);
         }
 
         /// <summary>
@@ -478,37 +478,37 @@ namespace Module.Business.Features.SchemeConfiguration.ViewModels.PresentationMo
         }
 
         /// <summary>方案业务实例的可编辑输入参数。</summary>
-        public ObservableCollection<SchemeWorkStepParameterItem> InputParameters
+        public ObservableCollection<SchemeBusinessStepParameterItem> InputParameters
         {
             get => _inputParameters;
-            set => SetField(ref _inputParameters, value ?? new ObservableCollection<SchemeWorkStepParameterItem>());
+            set => SetField(ref _inputParameters, value ?? new ObservableCollection<SchemeBusinessStepParameterItem>());
         }
 
         /// <summary>方案业务实例的可编辑显示返回参数。</summary>
-        public ObservableCollection<SchemeWorkStepParameterItem> ReturnParameters
+        public ObservableCollection<SchemeBusinessStepParameterItem> ReturnParameters
         {
             get => _returnParameters;
-            set => SetField(ref _returnParameters, value ?? new ObservableCollection<SchemeWorkStepParameterItem>());
+            set => SetField(ref _returnParameters, value ?? new ObservableCollection<SchemeBusinessStepParameterItem>());
         }
 
         #endregion
 
         #region 克隆
 
-        public SchemeWorkStepItem Clone()
+        public SchemeBusinessStepItem Clone()
         {
-            return new SchemeWorkStepItem
+            return new SchemeBusinessStepItem
             {
                 Id = Id,
                 Num = Num,
-                StepName = StepName,
-                StepType = StepType,
+                DisplayName = DisplayName,
+                BusinessName = BusinessName,
                 IsStartupEnabled = IsStartupEnabled,
                 IsReTestEnabled = IsReTestEnabled,
                 ReTestCount = ReTestCount,
                 IsConfirmReTest = IsConfirmReTest,
-                InputParameters = new ObservableCollection<SchemeWorkStepParameterItem>(InputParameters.Select(item => item.Clone())),
-                ReturnParameters = new ObservableCollection<SchemeWorkStepParameterItem>(ReturnParameters.Select(item => item.Clone()))
+                InputParameters = new ObservableCollection<SchemeBusinessStepParameterItem>(InputParameters.Select(item => item.Clone())),
+                ReturnParameters = new ObservableCollection<SchemeBusinessStepParameterItem>(ReturnParameters.Select(item => item.Clone()))
             };
         }
 

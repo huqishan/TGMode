@@ -53,11 +53,10 @@ public static class FlowchartExecutionService
         int nodeExecutionIntervalMilliseconds = 0,
         int? maxExecutionSteps = null)
     {
-        DateTime startTime = DateTime.Now;
         string stationNameOrCode = StationExecutionHost.NormalizeRequiredText(stationName);
         if (string.IsNullOrWhiteSpace(stationNameOrCode))
         {
-            return ExecutionResult.CreateFailure("工位名称不能为空。");
+            return ExecutionResult.Failure("工位名称不能为空。");
         }
 
         StationProfile? station;
@@ -71,57 +70,45 @@ public static class FlowchartExecutionService
         }
         catch (Exception ex)
         {
-            return ExecutionResult.CreateFailure(
-                $"加载工位配置失败：{ex.Message}",
-                stationNameOrCode,
-                startTime: startTime,
-                endTime: DateTime.Now);
+            return ExecutionResult.Failure(
+                $"加载工位配置失败：{ex.Message}");
         }
 
         if (station is null)
         {
-            return ExecutionResult.CreateFailure(
-                $"未找到工位：{stationNameOrCode}。",
-                stationNameOrCode,
-                startTime: startTime,
-                endTime: DateTime.Now);
+            return ExecutionResult.Failure(
+                $"未找到工位：{stationNameOrCode}。");
         }
 
         string registeredStationName = StationExecutionHost.NormalizeRequiredText(station.StationName);
         if (string.IsNullOrWhiteSpace(registeredStationName))
         {
-            return ExecutionResult.CreateFailure(
-                $"工位 {stationNameOrCode} 没有有效名称。",
-                stationNameOrCode,
-                startTime: startTime,
-                endTime: DateTime.Now);
+            return ExecutionResult.Failure(
+                $"工位 {stationNameOrCode} 没有有效名称。");
         }
 
         if (!station.IsEnabled)
         {
-            return ExecutionResult.CreateFailure(
-                $"工位 {registeredStationName} 已停用。",
-                registeredStationName,
-                startTime: startTime,
-                endTime: DateTime.Now);
+            return ExecutionResult.Failure(
+                $"工位 {registeredStationName} 已停用。");
         }
 
         if (!StationExecutionHost.TryStart(
                 registeredStationName,
                 registeredStationName,
                 ExecutionKind.Flowchart,
-                out ExecutionGate gate,
+                out BusinessExecutionContext context,
                 out string reason))
         {
-            return ExecutionResult.CreateFailure(reason, registeredStationName, startTime: startTime, endTime: DateTime.Now);
+            return ExecutionResult.Failure(reason);
         }
 
         try
         {
             FlowchartDocument flowchartDocument = StationProfile.CloneFlowchartDocument(station.FlowchartDocument);
             ExecutionResult result = await StationExecutionHost
-                .GuardAsync(gate, () => ExecuteFlowchartAsync(
-                    gate,
+                .GuardAsync(context, () => ExecuteFlowchartAsync(
+                    context,
                     registeredStationName,
                     flowchartDocument,
                     Math.Max(0, nodeExecutionIntervalMilliseconds),
@@ -134,13 +121,12 @@ public static class FlowchartExecutionService
                 registeredStationName,
                 result.IsSuccess,
                 result.Message,
-                result.StartTime,
-                result.EndTime));
+                null));
             return result;
         }
         finally
         {
-            StationExecutionHost.Finish(registeredStationName, gate);
+            StationExecutionHost.Finish(registeredStationName, context);
         }
     }
 
@@ -165,16 +151,16 @@ public static class FlowchartExecutionService
     /// <summary>获取当前所有正在运行的流程图快照。</summary>
     public static IReadOnlyList<FlowchartExecutionSnapshot> GetActiveExecutions()
     {
-        return StationExecutionHost.GetActiveGates()
-            .Where(gate => gate.Kind == ExecutionKind.Flowchart)
-            .Select(gate => new FlowchartExecutionSnapshot(
-                gate.StationName,
-                gate.OwnerName,
-                gate.IsPaused,
-                gate.StartTime,
+        return StationExecutionHost.GetActiveContexts()
+            .Where(context => context.Kind == ExecutionKind.Flowchart)
+            .Select(context => new FlowchartExecutionSnapshot(
+                context.StationName,
+                context.OwnerName,
+                context.IsPaused,
+                context.StartTime,
                 null,
-                DateTime.Now - gate.StartTime,
-                gate.Logs))
+                DateTime.Now - context.StartTime,
+                Array.Empty<string>()))
             .OrderBy(item => item.StationName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(item => item.FlowchartName, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -186,7 +172,7 @@ public static class FlowchartExecutionService
 
     /// <summary>编排单个流程图的完整执行过程。</summary>
     private static async Task<ExecutionResult> ExecuteFlowchartAsync(
-        ExecutionGate gate,
+        BusinessExecutionContext context,
         string flowchartName,
         FlowchartDocument flowchartDocument,
         int nodeExecutionIntervalMilliseconds,
@@ -194,23 +180,18 @@ public static class FlowchartExecutionService
     {
         DateTime startTime = DateTime.Now;
         FlowchartExecutionEventArgs beforeArgs = FlowchartExecutionEventArgs.CreateFlowchart(
-            gate.StationName,
+            context.StationName,
             flowchartName,
             startTime: startTime);
         Raise(BeforeFlowchartExecuting, beforeArgs);
         if (beforeArgs.Cancel)
         {
-            return ExecutionResult.CreateCanceled(
-                "Flowchart execution was canceled before start.",
-                flowchartName,
-                gate.Logs,
-                startTime,
-                DateTime.Now);
+            return ExecutionResult.Canceled("Flowchart execution was canceled before start.");
         }
 
-        gate.AddLog($"Start flowchart '{flowchartName}' on station '{gate.StationName}'.");
+        context.AddLog($"Start flowchart '{flowchartName}' on station '{context.StationName}'.");
         Raise(FlowchartExecuting, FlowchartExecutionEventArgs.CreateFlowchart(
-            gate.StationName,
+            context.StationName,
             flowchartName,
             message: "Flowchart is executing.",
             startTime: startTime));
@@ -223,42 +204,42 @@ public static class FlowchartExecutionService
         FlowchartNodeDocument? currentNode = GetExecutionStartNode(document);
         if (currentNode is null)
         {
-            return FinishFlowchart(gate, flowchartName, false, "Flowchart is empty.", startTime);
+            return FinishFlowchart(context, flowchartName, false, "Flowchart is empty.");
         }
 
-        Dictionary<string, string> returnValues = new(StringComparer.OrdinalIgnoreCase);
+        // 判断与处理节点共用上下文的返回值字典，跨节点共享前序结果。
         int stepIndex = 1;
         while (!maxExecutionSteps.HasValue || stepIndex <= maxExecutionSteps.Value)
         {
-            await gate.WaitIfPausedAsync().ConfigureAwait(false);
-            gate.ThrowIfCancellationRequested();
+            await context.WaitIfPausedAsync().ConfigureAwait(false);
+            context.ThrowIfCancellationRequested();
 
             FlowchartNodeExecutionResult nodeResult = await ExecuteNodeAsync(
-                    gate,
+                    context,
                     flowchartName,
                     currentNode,
-                    stepIndex,
-                    returnValues)
+                    stepIndex)
                 .ConfigureAwait(false);
             if (nodeResult.IsCanceled)
             {
-                return FinishFlowchart(gate, flowchartName, false, nodeResult.Message, startTime, isCanceled: true);
+                return FinishFlowchart(context, flowchartName, false, nodeResult.Message);
             }
 
             if (!nodeResult.IsSuccess)
             {
-                return FinishFlowchart(gate, flowchartName, false, nodeResult.Message, startTime);
+                return FinishFlowchart(context, flowchartName, false, nodeResult.Message);
             }
 
             // 节点间隔由调用场景决定；默认正式调用不等待，工位配置页面可传入动画展示时间。
             if (nodeExecutionIntervalMilliseconds > 0)
             {
-                await BusinessExecutionService.DelayWithControlAsync(gate, nodeExecutionIntervalMilliseconds).ConfigureAwait(false);
+                Thread.Sleep(nodeExecutionIntervalMilliseconds);
+                //await BusinessExecutionService.DelayWithControlAsync(context, nodeExecutionIntervalMilliseconds).ConfigureAwait(false);
             }
 
             if (currentNode.Kind == FlowchartNodeKind.End)
             {
-                return FinishFlowchart(gate, flowchartName, true, $"Flowchart '{flowchartName}' finished in {stepIndex} node(s).", startTime);
+                return FinishFlowchart(context, flowchartName, true, $"Flowchart '{flowchartName}' finished in {stepIndex} node(s).");
             }
 
             FlowchartConnectionDocument? nextConnection = GetNextExecutionConnection(
@@ -267,12 +248,12 @@ public static class FlowchartExecutionService
                 nodeResult.DecisionState);
             if (nextConnection is null)
             {
-                return FinishFlowchart(gate, flowchartName, true, $"Flowchart stopped at node '{ResolveNodeName(currentNode)}' because no outgoing connection was found.", startTime);
+                return FinishFlowchart(context, flowchartName, true, $"Flowchart stopped at node '{ResolveNodeName(currentNode)}' because no outgoing connection was found.");
             }
 
             if (!nodesById.TryGetValue(nextConnection.TargetNodeId, out FlowchartNodeDocument? nextNode))
             {
-                return FinishFlowchart(gate, flowchartName, false, $"Next node of '{ResolveNodeName(currentNode)}' was not found.", startTime);
+                return FinishFlowchart(context, flowchartName, false, $"Next node of '{ResolveNodeName(currentNode)}' was not found.");
             }
 
             currentNode = nextNode;
@@ -280,25 +261,23 @@ public static class FlowchartExecutionService
         }
 
         return FinishFlowchart(
-            gate,
+            context,
             flowchartName,
             false,
-            $"Flowchart stopped after reaching max step count {maxExecutionSteps!.Value}.",
-            startTime);
+            $"Flowchart stopped after reaching max step count {maxExecutionSteps!.Value}.");
     }
 
     /// <summary>执行单个流程图节点并生成节点执行结果。</summary>
     private static async Task<FlowchartNodeExecutionResult> ExecuteNodeAsync(
-        ExecutionGate gate,
+        BusinessExecutionContext context,
         string flowchartName,
         FlowchartNodeDocument node,
-        int stepIndex,
-        Dictionary<string, string> returnValues)
+        int stepIndex)
     {
         DateTime startTime = DateTime.Now;
         string nodeName = ResolveNodeName(node);
         FlowchartExecutionEventArgs beforeArgs = FlowchartExecutionEventArgs.CreateNode(
-            gate.StationName,
+            context.StationName,
             flowchartName,
             node,
             stepIndex,
@@ -309,9 +288,9 @@ public static class FlowchartExecutionService
             return FlowchartNodeExecutionResult.Canceled($"Node '{nodeName}' execution was canceled before start.");
         }
 
-        gate.AddLog($"Start node {stepIndex}: {nodeName}.");
+        context.AddLog($"Start node {stepIndex}: {nodeName}.");
         Raise(NodeExecuting, FlowchartExecutionEventArgs.CreateNode(
-            gate.StationName,
+            context.StationName,
             flowchartName,
             node,
             stepIndex,
@@ -333,7 +312,7 @@ public static class FlowchartExecutionService
             }
             else
             {
-                isSuccess = TryEvaluateDecisionOperation(decisionOperation, returnValues, out bool decisionResult, out message);
+                isSuccess = TryEvaluateDecisionOperation(decisionOperation, out bool decisionResult, out message);
                 decisionState = decisionResult ? FlowchartNodeDecisionState.Success : FlowchartNodeDecisionState.Failure;
                 result = decisionResult;
                 if (isSuccess)
@@ -345,21 +324,20 @@ public static class FlowchartExecutionService
         else if (node.Kind == FlowchartNodeKind.Process &&
                  TryReadNodeOperation(node, out WorkStepOperation? operation))
         {
-            ExecutionResult output = await new BusinessExecutionService(gate, returnValues)
-                .ExecuteAsync(nodeName, parameters: null, steps: new[] { operation })
+            ExecutionResult output = await new BusinessExecutionService(context)
+                .ExecuteAsync(nodeName, steps: new[] { operation })
                 .ConfigureAwait(false);
 
-            result = output.Result;
-            isSuccess = output.IsSuccess;
-            message = output.IsSuccess
+            isSuccess = (output.IsSuccess);
+            message = (output.IsSuccess)
                 ? $"Node {stepIndex} finished: {operation.Summary}."
                 : $"Node {stepIndex} failed: {output.Message}";
         }
 
         DateTime endTime = DateTime.Now;
-        gate.AddLog(message);
+        context.AddLog(message);
         Raise(AfterNodeExecuted, FlowchartExecutionEventArgs.CreateNode(
-            gate.StationName,
+            context.StationName,
             flowchartName,
             node,
             stepIndex,
@@ -436,7 +414,6 @@ public static class FlowchartExecutionService
     /// <summary>按判断块的条件执行配置求值，并把失败原因转换为节点消息。</summary>
     private static bool TryEvaluateDecisionOperation(
         WorkStepOperation operation,
-        IReadOnlyDictionary<string, string> returnValues,
         out bool result,
         out string message)
     {
@@ -449,8 +426,8 @@ public static class FlowchartExecutionService
             return false;
         }
 
-        string leftValue = ResolveConditionValue(condition.LeftParameterType, condition.LeftValue, returnValues);
-        string rightValue = ResolveConditionValue(condition.RightParameterType, condition.RightValue, returnValues);
+        string leftValue = condition.LeftValue ?? string.Empty;
+        string rightValue = condition.RightValue ?? string.Empty;
         string relationOperator = condition.RelationOperator?.Trim() ?? string.Empty;
 
         if (string.IsNullOrWhiteSpace(relationOperator))
@@ -478,26 +455,16 @@ public static class FlowchartExecutionService
 
     /// <summary>结束流程图执行并生成统一结果。</summary>
     private static ExecutionResult FinishFlowchart(
-        ExecutionGate gate,
+        BusinessExecutionContext context,
         string flowchartName,
         bool isSuccess,
-        string message,
-        DateTime startTime,
-        bool isCanceled = false)
+        string message)
     {
-        DateTime endTime = DateTime.Now;
-        gate.AddLog(message);
-
-        if (isCanceled)
-        {
-            return ExecutionResult.CreateCanceled(message, flowchartName, gate.Logs, startTime, endTime);
-        }
-
+        context.AddLog(message);
         return isSuccess
-            ? ExecutionResult.CreateSuccess(message, flowchartName, logs: gate.Logs, startTime: startTime, endTime: endTime)
-            : ExecutionResult.CreateFailure(message, flowchartName, logs: gate.Logs, startTime: startTime, endTime: endTime);
+            ? ExecutionResult.Success(message)
+            : ExecutionResult.Failure(message);
     }
-
     /// <summary>尝试从节点元数据解析步骤操作。</summary>
     private static bool TryReadNodeOperation(FlowchartNodeDocument node, out WorkStepOperation operation)
     {
@@ -522,19 +489,6 @@ public static class FlowchartExecutionService
         {
             return false;
         }
-    }
-
-    /// <summary>根据条件参数类型解析判断值；返回值和业务值从当前流程返回值上下文读取，其余类型使用配置值。</summary>
-    private static string ResolveConditionValue(
-        string? parameterType,
-        string? configuredValue,
-        IReadOnlyDictionary<string, string> returnValues)
-    {
-        string type = parameterType?.Trim() ?? string.Empty;
-        string value = configuredValue?.Trim() ?? string.Empty;
-        return type is "返回值" or "业务值"
-            ? returnValues.TryGetValue(value, out string? runtimeValue) ? runtimeValue : string.Empty
-            : value;
     }
 
     /// <summary>解析节点的首行文本作为名称，无文本时按节点类型给出默认名称。</summary>
