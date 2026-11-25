@@ -19,7 +19,7 @@ internal class S7Business : BusinessOperationBase
     /// <summary>
     /// 同步轮询读取 PLC 地址，直到条件满足或超时。
     /// 条件满足返回 true；超时返回 false 并设置 ErrorMessage。
-    /// 判定结果同时写入返回值键“matched”。
+    /// 判定结果与执行结果合并。
     /// </summary>
     [BusinessOperation("WaitAddressUntil", "等待地址满足条件")]
     public bool WaitAddressUntil(
@@ -29,8 +29,7 @@ internal class S7Business : BusinessOperationBase
         [BusinessParam("判断符")] string judge,
         [BusinessParam("目标值")] string expectedValue,
         [BusinessParam("超时时间ms", DefaultValue = "30000")] int timeoutMs,
-        [BusinessParam("轮询间隔ms", DefaultValue = "200")] int intervalMs,
-        CancellationToken cancellationToken)
+        [BusinessParam("轮询间隔ms", DefaultValue = "200")] int intervalMs)
     {
         DataType plcDataType = ParseDataType(dataType);
         int normalizedTimeout = Math.Max(0, timeoutMs);
@@ -39,27 +38,25 @@ internal class S7Business : BusinessOperationBase
 
         while (true)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            Context.ThrowIfCancellationRequested();
 
             PlcReadResult readResult = plcCommunication.Read(address, 1, plcDataType);
 
             if (readResult.IsSuccess && IsConditionMatched(readResult.Message, judge, expectedValue))
             {
-                Context.SetValue("matched", true.ToString());
                 return true;
             }
 
             if (DateTimeOffset.UtcNow >= deadline)
             {
-                Context.SetValue("matched", false.ToString());
                 ErrorMessage = $"等待地址 {address} 满足条件超时（{normalizedTimeout}ms）。";
                 return false;
             }
 
             // 可取消的同步等待：令牌触发时立即返回，否则等待一个轮询间隔。
-            if (cancellationToken.WaitHandle.WaitOne(normalizedInterval))
+            if (Context.CancellationToken.WaitHandle.WaitOne(normalizedInterval))
             {
-                cancellationToken.ThrowIfCancellationRequested();
+                Context.ThrowIfCancellationRequested();
             }
         }
     }

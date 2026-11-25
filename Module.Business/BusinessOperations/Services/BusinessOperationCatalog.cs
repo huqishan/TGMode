@@ -187,7 +187,8 @@ public static class BusinessOperationCatalog
                         string.IsNullOrWhiteSpace(operationAttribute.DisplayName) ? operationId : operationAttribute.DisplayName,
                         operationAttribute.Description,
                         GetFriendlyTypeName(UnwrapTaskReturnType(method.ReturnType)),
-                        CreateParameterDescriptors(method));
+                        CreateParameterDescriptors(method),
+                        CreateReturnDescriptors(method));
 
                     registrations.Add(new BusinessOperationRegistration(descriptor, type, method));
                 }
@@ -277,6 +278,18 @@ public static class BusinessOperationCatalog
                     parameter.HasDefaultValue || !string.IsNullOrWhiteSpace(defaultValue) || IsNullable(parameter.ParameterType),
                     index + 1);
             })
+            .ToArray();
+    }
+
+    /// <summary>
+    /// 根据业务方法上的返回值特性生成返回值描述。
+    /// </summary>
+    /// <param name="method">业务方法反射信息。</param>
+    /// <returns>业务方法返回值描述列表。</returns>
+    private static IReadOnlyList<BusinessReturnDescriptor> CreateReturnDescriptors(MethodInfo method)
+    {
+        return method.GetCustomAttributes<BusinessReturnAttribute>()
+            .Select((attribute, index) => new BusinessReturnDescriptor(attribute.Name, attribute.DisplayName, index + 1))
             .ToArray();
     }
 

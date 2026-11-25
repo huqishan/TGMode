@@ -67,10 +67,13 @@ public sealed class OperationEditorViewModel : ViewModelProperties
         RefreshLuaScriptTemplateOptions();
     }
 
+    /// <summary>可选操作对象候选（System、Lua、业务与全部通信设备名）。</summary>
     public ObservableCollection<string> OperationObjectOptions { get; } = new();
 
+    /// <summary>Lua 脚本模板名称候选。</summary>
     public ObservableCollection<string> LuaScriptTemplateOptions { get; } = new();
 
+    /// <summary>工位配置页展示的可用方法清单（方法来源、协议指令与参数个数）。</summary>
     public ObservableCollection<StationOperationMethodItem> StationOperationMethodCollection { get; } = new();
 
     /// <summary>
@@ -88,6 +91,7 @@ public sealed class OperationEditorViewModel : ViewModelProperties
     /// </summary>
     public ObservableCollection<string> WorkStepValueOptions { get; } = new();
 
+    /// <summary>输入参数的固定取值类型候选。</summary>
     public ObservableCollection<string> ParameterTypeOptions { get; } = new()
     {
         "设置值",
@@ -116,16 +120,22 @@ public sealed class OperationEditorViewModel : ViewModelProperties
         "白名单",
     };
 
+    /// <summary>协议名称候选（随操作对象加载）。</summary>
     public ObservableCollection<string> ProtocolOptions { get; } = new();
 
+    /// <summary>协议指令候选（随协议加载）。</summary>
     public ObservableCollection<string> CommandOptions { get; } = new();
 
+    /// <summary>指令/方法候选（随操作对象加载：System 方法、协议指令或嵌套业务名）。</summary>
     public ObservableCollection<string> InvokeMethodOptions { get; } = new();
 
+    /// <summary>指令/方法的备注候选，与 InvokeMethodOptions 一一对应。</summary>
     public ObservableCollection<string> InvokeMethodRemarkOptions { get; } = new();
 
+    /// <summary>返回值键候选（供“返回值”类型参数与条件参数选择）。</summary>
     public ObservableCollection<string> ReturnValueOptions { get; } = new();
 
+    /// <summary>是否存在勾选了“显示”的返回值行，用于控制显示名称列的可见性。</summary>
     public bool HasVisibleReturnValueName => EditingOperation.ReturnValues.Any(item => item.IsShowView);
 
     #endregion
@@ -153,23 +163,29 @@ public sealed class OperationEditorViewModel : ViewModelProperties
         }
     }
 
+    /// <summary>当前选中的输入参数行。</summary>
     public InputParameter? SelectedEditingInvokeParameter { get => _selectedEditingInvokeParameter; set => SetEditorField(ref _selectedEditingInvokeParameter, value); }
 
+    /// <summary>当前选中的返回值行。</summary>
     public ReturnValue? SelectedEditingReturnParameter { get => _selectedEditingReturnParameter; set => SetEditorField(ref _selectedEditingReturnParameter, value); }
 
+    /// <summary>抽屉初始化中标记，用于在打开动画前抑制属性联动刷新。</summary>
     public bool IsInitializingOperationDrawer
     {
         get => _isInitializingOperationDrawer;
         internal set => SetEditorField(ref _isInitializingOperationDrawer, value);
     }
 
+    /// <summary>当前编辑步骤是否为 Lua 脚本步骤。</summary>
     public bool IsLuaOperationSelected => IsLuaOperationObject(EditingOperation.OperationObjectName);
 
+    /// <summary>当前编辑步骤是否为 System 系统方法步骤。</summary>
     public bool IsSystemOperationSelected => IsSystemOperationObject(EditingOperation.OperationObjectName);
 
     /// <summary>当前编辑步骤是否为嵌套业务执行（输入/返回参数以业务内部清单镜像填充）。</summary>
     public bool IsBusinessOperationSelected => IsBusinessOperationObject(EditingOperation.OperationObjectName);
 
+    /// <summary>抽屉是否展开。</summary>
     public bool IsOpen
     {
         get => _isOpen;
@@ -184,13 +200,22 @@ public sealed class OperationEditorViewModel : ViewModelProperties
         }
     }
 
+    /// <summary>抽屉标题：新建时为“新建步骤”，编辑时为“编辑步骤”。</summary>
     public string Title => _isNewOperation ? "新建步骤" : "编辑步骤";
+
+    /// <summary>底部按钮文案：新建时为“新建”，编辑时为“保存”。</summary>
     public string BtnTitle => _isNewOperation ? "新建" : "保存";
+
+    /// <summary>保存命令：将编辑副本构建为最终步骤并发布保存通知。</summary>
     public ICommand SaveCommand { get; }
 
+    /// <summary>关闭命令：放弃编辑副本并收起抽屉。</summary>
     public ICommand CloseCommand { get; }
+
+    /// <summary>添加输入参数行命令。</summary>
     public ICommand AddParametersCommand { get; }
 
+    /// <summary>删除选中输入参数行命令。</summary>
     public ICommand DeleteParametersCommand { get; }
     #endregion
 
@@ -801,7 +826,8 @@ public sealed class OperationEditorViewModel : ViewModelProperties
     }
 
     /// <summary>
-    /// 根据当前设备指令刷新占位参数及返回值键。
+    /// 根据当前设备指令刷新占位参数及返回值键；
+    /// 非协议指令时按设备业务方法生成参数并合并 BusinessReturn 声明的返回值行。
     /// </summary>
     private void RefreshProtocolCommandParameters()
     {
@@ -823,6 +849,7 @@ public sealed class OperationEditorViewModel : ViewModelProperties
                 {
                     EditingOperation.Parameters.Add(parameter);
                 }
+                MergeBusinessReturnRows(businessOperation);
                 SelectedEditingInvokeParameter = EditingOperation.Parameters.FirstOrDefault();
             }
             return;
@@ -855,7 +882,7 @@ public sealed class OperationEditorViewModel : ViewModelProperties
     }
 
     /// <summary>
-    /// 根据当前系统方法重新生成输入参数。
+    /// 根据当前系统方法重新生成输入参数，并按 BusinessReturn 声明合并返回值行。
     /// </summary>
     private void RefreshSelectedMethodParameters()
     {
@@ -880,6 +907,8 @@ public sealed class OperationEditorViewModel : ViewModelProperties
                     Description = string.IsNullOrWhiteSpace(parameter.Description) ? parameter.DisplayName : parameter.Description
                 });
             }
+
+            MergeBusinessReturnRows(operation);
         }
 
         SelectedEditingInvokeParameter = EditingOperation.Parameters.FirstOrDefault();
@@ -983,12 +1012,9 @@ public sealed class OperationEditorViewModel : ViewModelProperties
             operation.OperationObjectName,
             null,
             operation.PCommandName);
-        if (businessOperation is not null && !string.Equals(businessOperation.ReturnTypeName, "void", StringComparison.OrdinalIgnoreCase))
+        if (businessOperation is not null)
         {
-            return new ObservableCollection<ReturnValue>
-            {
-                new() { Num = 1, ReturnParameterName = businessOperation.OperationId }
-            };
+            return new ObservableCollection<ReturnValue>(businessOperation.Returns.Select(item => new ReturnValue { Num = item.Sequence, ReturnParameterName = item.Name }));
         }
 
         foreach (string protocol in OperationConfigurationStore.LoadDeviceSupportedProtocolNames(operation.OperationObjectName))
@@ -1033,6 +1059,42 @@ public sealed class OperationEditorViewModel : ViewModelProperties
         }
 
         SelectedEditingReturnParameter = EditingOperation.ReturnValues.FirstOrDefault();
+    }
+
+    /// <summary>
+    /// 按业务方法返回值声明（BusinessReturn 特性）补齐编辑器返回值行：
+    /// 已配置的行原样保留用户编辑，声明中新增的键追加预填行；声明只做参考，不做删除覆盖。
+    /// </summary>
+    /// <param name="operation">当前选中的业务方法描述。</param>
+    private void MergeBusinessReturnRows(BusinessOperationDescriptor operation)
+    {
+        HashSet<string> existingNames = EditingOperation.ReturnValues
+            .Where(item => !string.IsNullOrWhiteSpace(item.ReturnParameterName))
+            .Select(item => item.ReturnParameterName.Trim())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        int num = EditingOperation.ReturnValues.Count;
+        bool added = false;
+        foreach (BusinessReturnDescriptor returnValue in operation.Returns.OrderBy(item => item.Sequence))
+        {
+            if (string.IsNullOrWhiteSpace(returnValue.Name) || !existingNames.Add(returnValue.Name))
+            {
+                continue;
+            }
+
+            num++;
+            added = true;
+            EditingOperation.ReturnValues.Add(new ReturnValue
+            {
+                Num = num,
+                ReturnParameterName = returnValue.Name
+            });
+        }
+
+        if (added)
+        {
+            SelectedEditingReturnParameter = EditingOperation.ReturnValues.FirstOrDefault();
+        }
     }
 
     /// <summary>

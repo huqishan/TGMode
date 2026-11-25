@@ -17,9 +17,10 @@ namespace Module.Business.Business
 
         /// <summary>获取当前用户名，写入返回值键“userName”。</summary>
         [BusinessOperation("GetCurrentUserName", "获取当前用户名")]
+        [BusinessReturn("UserName", "当前用户名")]
         public bool GetCurrentUserName()
         {
-            Context.SetValue("userName", Environment.UserName);
+            Context.SetValue("UserName", Environment.UserName);
             return true;
         }
 

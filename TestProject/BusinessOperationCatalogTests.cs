@@ -37,7 +37,7 @@ public class BusinessOperationCatalogTests
     public async Task InvokeAsync_ForSystemMethod_WritesResultAndReturnsTrue()
     {
         BusinessExecutionContext context = new();
-        BusinessOperationInvocationResult result = await BusinessOperationInvoker.InvokeAsync(
+        ExecutionResult result = await BusinessOperationInvoker.InvokeAsync(
             "System",
             "GetCurrentUserName",
             new Dictionary<string, string>(),
@@ -47,7 +47,6 @@ public class BusinessOperationCatalogTests
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True);
-            Assert.That(result.BusinessResult, Is.True);
             Assert.That(context.Datas.ContainsKey("userName"), Is.True);
         });
     }
@@ -74,7 +73,7 @@ public class BusinessOperationCatalogTests
             CommunicationFactory.CreateCommunicationProtocol(config);
 
             BusinessExecutionContext context = new();
-            BusinessOperationInvocationResult result = await BusinessOperationInvoker.InvokeAsync(
+            ExecutionResult result = await BusinessOperationInvoker.InvokeAsync(
                 CommuniactionType.TCPClient.ToString(),
                 "SendCurrentCommunication",
                 new Dictionary<string, string>(),
@@ -84,7 +83,6 @@ public class BusinessOperationCatalogTests
             Assert.Multiple(() =>
             {
                 Assert.That(result.IsSuccess, Is.True);
-                Assert.That(result.BusinessResult, Is.True);
                 Assert.That(context.Datas["response"], Is.EqualTo(localName));
             });
         }
@@ -116,7 +114,7 @@ public class BusinessOperationCatalogTests
             CommunicationFactory.CreateCommunicationProtocol(config);
 
             BusinessExecutionContext context = new();
-            BusinessOperationInvocationResult result = await BusinessOperationInvoker.InvokeAsync(
+            ExecutionResult result = await BusinessOperationInvoker.InvokeAsync(
                 CommuniactionType.PLC.ToString(),
                 "ReadCurrentPlcValue",
                 new Dictionary<string, string>(),
@@ -126,7 +124,6 @@ public class BusinessOperationCatalogTests
             Assert.Multiple(() =>
             {
                 Assert.That(result.IsSuccess, Is.True);
-                Assert.That(result.BusinessResult, Is.True);
                 Assert.That(context.Datas["value"], Is.EqualTo("123"));
             });
         }

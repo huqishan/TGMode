@@ -11,6 +11,8 @@ namespace Module.Business.Features.OperationEditing.Services;
 /// <summary>
 /// 协议指令返回值元数据。
 /// </summary>
+/// <param name="IsSendOnly">指令是否只发不收；只发指令没有返回值。</param>
+/// <param name="ReturnValueKeys">指令解析结果定义的返回值键，已去重排序。</param>
 public sealed record ProtocolCommandReturnMetadata(
     bool IsSendOnly,
     IReadOnlyList<string> ReturnValueKeys);

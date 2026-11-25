@@ -9,7 +9,9 @@ using System.Linq;
 namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModels
 {
     /// <summary>
-    /// 业务方案业务操作
+    /// 业务步骤编辑实体，是方案中单个步骤在编辑器与持久化层的统一呈现模型：
+    /// 操作对象与指令/方法、返回值集合名、Lua 脚本、输入参数、返回值行与条件执行都在此承载。
+    /// 集合与子实体的变化会通过事件订阅上浮，供编辑器识别未保存修改。
     /// </summary>
     public sealed class WorkStepOperation : ViewModelProperties
     {
@@ -72,7 +74,8 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
         }
 
         /// <summary>
-        /// 协议名称/命令/调用方法
+        /// 指令/方法名：随操作对象而异——协议指令名、业务方法 Id（含 System 方法）、嵌套业务名，Lua 步骤为 "Lua"。
+        /// 该字段变化驱动编辑器重建参数行与返回值行。
         /// </summary>
         public string PCommandName
         {
@@ -81,7 +84,7 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
         }
 
         /// <summary>
-        /// 返回值集合名称，与返回值键共同组成后续步骤引用的完整名称。
+        /// 返回值集合名（返回值键的前缀），与返回值键组成“集合名_返回值键”供后续步骤按名引用。
         /// </summary>
         public string ReturnValue
         {
@@ -199,6 +202,7 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
 
         #region 集合通知
 
+        /// <summary>订阅参数集合与集合内各参数项的变化。</summary>
         private void AttachParameters(ObservableCollection<InputParameter> parameters)
         {
             parameters.CollectionChanged += Parameters_CollectionChanged;
@@ -208,6 +212,7 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
             }
         }
 
+        /// <summary>解除参数集合与各参数项的变化订阅。</summary>
         private void DetachParameters(ObservableCollection<InputParameter> parameters)
         {
             parameters.CollectionChanged -= Parameters_CollectionChanged;
@@ -236,6 +241,7 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
             }
         }
 
+        /// <summary>响应参数项字段变化，保留键名清单用于后续“未保存修改”识别扩展。</summary>
         private void Parameter_PropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
             if (e.PropertyName is nameof(InputParameter.ParameterName)
@@ -246,6 +252,7 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
             }
         }
 
+        /// <summary>订阅返回值集合与集合内各返回值行的变化。</summary>
         private void AttachReturnValues(ObservableCollection<ReturnValue> returnValues)
         {
             returnValues.CollectionChanged += ReturnValues_CollectionChanged;
@@ -255,6 +262,7 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
             }
         }
 
+        /// <summary>解除返回值集合与各返回值行的变化订阅。</summary>
         private void DetachReturnValues(ObservableCollection<ReturnValue> returnValues)
         {
             returnValues.CollectionChanged -= ReturnValues_CollectionChanged;
@@ -283,6 +291,7 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
             }
         }
 
+        /// <summary>响应返回值行字段变化，保留键名清单用于后续“未保存修改”识别扩展。</summary>
         private void ReturnValue_PropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
             if (e.PropertyName is nameof(global::Module.Business.Features.OperationEditing.ViewModels.PresentationModels.ReturnValue.ReturnParameterName)
@@ -305,6 +314,7 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
 
         #region 克隆
 
+        /// <summary>创建步骤的深拷贝副本；选中态不复刻，副本供编辑器独立编辑。</summary>
         public WorkStepOperation Clone()
         {
             return new WorkStepOperation
@@ -336,7 +346,7 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
     {
         #region 私有字段
 
-        private bool _isEnabled;
+        private bool _isEnabled=false;
         private string _leftParameterType = "设置值";
         private string _leftValue = string.Empty;
         private string _relationOperator = "NA";
@@ -349,26 +359,35 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
 
         #region 属性
 
+        /// <summary>是否启用条件执行；未启用时执行器跳过条件求值。</summary>
         public bool IsEnabled { get => _isEnabled; set => SetField(ref _isEnabled, value); }
 
+        /// <summary>条件左侧参数的取值类型（设置值/返回值/业务值等）。</summary>
         public string LeftParameterType { get => _leftParameterType; set => SetField(ref _leftParameterType, value ?? string.Empty, true); }
 
+        /// <summary>条件左侧取值：按左侧类型解释（设置值时为字面值，返回值/业务值时为数据键名）。</summary>
         public string LeftValue { get => _leftValue; set => SetField(ref _leftValue, value ?? string.Empty); }
 
+        /// <summary>关系符（如 =、>、<、!= 等），决定左右值的比较方式。</summary>
         public string RelationOperator { get => _relationOperator; set => SetField(ref _relationOperator, value ?? string.Empty, true); }
 
+        /// <summary>条件右侧参数的取值类型。</summary>
         public string RightParameterType { get => _rightParameterType; set => SetField(ref _rightParameterType, value ?? string.Empty, true); }
 
+        /// <summary>条件右侧取值，解释规则与左侧一致。</summary>
         public string RightValue { get => _rightValue; set => SetField(ref _rightValue, value ?? string.Empty); }
 
+        /// <summary>判断 NG 时是否启用跳转到指定步骤。</summary>
         public bool IsNgJumpEnabled { get => _isNgJumpEnabled; set => SetField(ref _isNgJumpEnabled, value); }
 
+        /// <summary>判断 NG 跳转的目标步骤 Id；目标不存在时执行器按失败终止。</summary>
         public string NgJumpStepId { get => _ngJumpStepId; set => SetField(ref _ngJumpStepId, value ?? string.Empty, true); }
 
         #endregion
 
         #region 克隆
 
+        /// <summary>创建条件执行配置的深拷贝副本。</summary>
         public ConditionExecution Clone()
         {
             return new ConditionExecution
@@ -388,7 +407,8 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
     }
 
     /// <summary>
-    /// 输入参数实体
+    /// 步骤输入参数实体：参数名按类型从上下文取值（设置值字面量、返回值键、业务值键），
+    /// 执行时由执行器写入业务数据字典。
     /// </summary>
     public sealed class InputParameter : ViewModelProperties
     {
@@ -444,7 +464,7 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
         }
 
         /// <summary>
-        /// 设置值或者返回值、全局值名称
+        /// 设置值字面量，或返回值/业务值类型下的数据键名（如“集合名_返回值键”）。
         /// </summary>
         public string Value
         {
@@ -452,6 +472,7 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
             set => SetField(ref _value, value ?? string.Empty, true);
         }
 
+        /// <summary>参数说明，展示在编辑器参数表格中。</summary>
         public string Description
         {
             get => _description;
@@ -462,6 +483,7 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
 
         #region 克隆
 
+        /// <summary>创建输入参数的深拷贝副本。</summary>
         public InputParameter Clone()
         {
             return new InputParameter
@@ -485,6 +507,8 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
     {
         #region 构造与属性
 
+        /// <summary>创建编辑行，包装指定的业务输入参数。</summary>
+        /// <param name="parameter">被包装的业务输入参数，不允许为空。</param>
         public InputParameterEditorItem(InputParameter parameter)
         {
             Parameter = parameter ?? throw new ArgumentNullException(nameof(parameter));
@@ -495,12 +519,12 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
         /// </summary>
         public InputParameter Parameter { get; }
 
-        /// <summary>
         #endregion
     }
 
     /// <summary>
-    /// 返回值实体
+    /// 步骤返回值行实体：“返回值键”与步骤的返回值集合名组成后续步骤引用的完整键，
+    /// 并可勾选“显示”将该返回值推送至界面；键名由编辑器按来源（特性声明/脚本提取/镜像行）自动生成。
     /// </summary>
     public sealed class ReturnValue : ViewModelProperties
     {
@@ -536,7 +560,8 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
         }
 
         /// <summary>
-        /// 返回值参数名称
+        /// 返回值键：业务方法写入的数据键（对应 BusinessReturn 特性声明、Lua 返回表键或嵌套内层键），
+        /// 与步骤的返回值集合名共同组成后续步骤引用的“集合名_返回值键”。
         /// </summary>
         public string ReturnParameterName
         {
@@ -551,7 +576,7 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
         }
 
         /// <summary>
-        /// 是否显示到界面
+        /// 是否显示到界面；勾选后执行器按返回值键取实际值推送视图层。
         /// </summary>
         public bool IsShowView
         {
@@ -581,6 +606,7 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
 
         #region 克隆
 
+        /// <summary>创建返回值行的深拷贝副本。</summary>
         public ReturnValue Clone()
         {
             return new ReturnValue

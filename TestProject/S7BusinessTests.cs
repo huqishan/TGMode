@@ -25,8 +25,7 @@ public sealed class S7BusinessTests
             ">=",
             "5",
             100,
-            1,
-            CancellationToken.None);
+            1);
 
         Assert.Multiple(() =>
         {
@@ -50,8 +49,7 @@ public sealed class S7BusinessTests
             ">",
             "5",
             20,
-            1,
-            CancellationToken.None);
+            1);
 
         Assert.Multiple(() =>
         {

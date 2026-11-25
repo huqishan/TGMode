@@ -1,6 +1,7 @@
 using Shared.Abstractions.Enum;
 using Shared.Abstractions.ICommunication;
 using Shared.Infrastructure.Communication;
+using Shared.Infrastructure.Communication.Basic;
 using Shared.Models.Communication;
 
 namespace TestProject;

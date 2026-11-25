@@ -1,13 +1,14 @@
-﻿using Shared.Abstractions.Enum;
+using Shared.Abstractions.Enum;
 using System.Collections.Concurrent;
 using System.Text;
 using Shared.Models.Communication;
 using Shared.Models.Log;
 using System.IO.Ports;
+using Shared.Infrastructure.Communication;
 using Shared.Infrastructure.Extensions;
 using Shared.Abstractions.ICommunication;
 
-namespace Shared.Infrastructure.Communication
+namespace Shared.Infrastructure.Communication.Basic
 {
     [CommunicationAdapter(typeof(SerialPortRuntimeConfig))]
     public class SerialPortComm : CommunicationBase, ICommunication

@@ -44,56 +44,16 @@ public static class BusinessOperationInvoker
     #region 调用入口
 
     /// <summary>
-    /// 判断指定业务方法是否可以被调用。
-    /// </summary>
-    /// <param name="deviceId">设备唯一标识。</param>
-    /// <param name="operationId">业务方法唯一标识。</param>
-    /// <returns>业务方法存在返回 true，否则返回 false。</returns>
-    public static bool CanInvoke(string deviceId, string operationId)
-    {
-        return BusinessOperationCatalog.Find(deviceId, operationId) is not null;
-    }
-
-    /// <summary>
-    /// 调用指定业务方法（脱离执行链的独立调用，如测试）。
-    /// </summary>
-    /// <param name="deviceId">设备唯一标识。</param>
-    /// <param name="operationId">业务方法唯一标识。</param>
-    /// <param name="parameters">步骤配置中的参数值，键为业务方法参数名。</param>
-    /// <returns>业务方法调用结果。</returns>
-    public static async Task<BusinessOperationInvocationResult> InvokeAsync(
-        string deviceId,
-        string operationId,
-        IReadOnlyDictionary<string, string> parameters)
-    {
-        return await InvokeAsync(deviceId, operationId, parameters, null, null)
-            .ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// 调用指定业务方法（脱离执行链的独立调用，如测试）。
-    /// </summary>
-    public static async Task<BusinessOperationInvocationResult> InvokeAsync(
-        string deviceId,
-        string operationId,
-        IReadOnlyDictionary<string, string> parameters,
-        string? operationObjectName)
-    {
-        return await InvokeAsync(deviceId, operationId, parameters, operationObjectName, null)
-            .ConfigureAwait(false);
-    }
-
-    /// <summary>
     /// 调用指定业务方法：每次调用创建业务实例（构造注入执行上下文），方法返回 bool 表示执行结果，
-    /// 业务输出通过基类实例的返回值集合收集，调用失败时仍携带已输出的部分数据。
+    /// 业务输出通过基类实例的返回值集合收集，调用失败时仍保留已输出的部分数据。
     /// </summary>
     /// <param name="deviceId">设备唯一标识。</param>
     /// <param name="operationId">业务方法唯一标识。</param>
     /// <param name="parameters">步骤配置中的参数值，键为业务方法参数名。</param>
     /// <param name="operationObjectName">操作对象名称，用于解析当前通信对象。</param>
     /// <param name="context">业务方法执行上下文；为空时使用脱离执行链的独立上下文；取消令牌统一取自该上下文。</param>
-    /// <returns>业务方法调用结果。</returns>
-    internal static async Task<BusinessOperationInvocationResult> InvokeAsync(
+    /// <returns>业务方法执行结果：业务方法返回 false 或调用异常均视为失败，失败原因优先取业务类设置的 ErrorMessage。</returns>
+    internal static async Task<ExecutionResult> InvokeAsync(
         string deviceId,
         string operationId,
         IReadOnlyDictionary<string, string> parameters,
@@ -103,9 +63,8 @@ public static class BusinessOperationInvoker
         BusinessOperationRegistration? registration = BusinessOperationCatalog.FindRegistration(deviceId, operationId);
         if (registration is null)
         {
-            return BusinessOperationInvocationResult.Failure(
-                $"Business operation '{deviceId}.{operationId}' was not found.",
-                null);
+            return ExecutionResult.Failure(
+                $"Business operation '{deviceId}.{operationId}' was not found.");
         }
 
         BusinessExecutionContext operationContext = context ?? new BusinessExecutionContext();
@@ -123,9 +82,14 @@ public static class BusinessOperationInvoker
                     : null;
             }
 
-            bool businessResult = value is bool matched && matched;
+            if (value is bool matched && matched)
+            {
+                return ExecutionResult.Success(string.Empty);
+            }
+
+            // 业务方法返回 false：优先使用业务类设置的失败原因，未设置时使用兜底消息。
             string? errorMessage = target is BusinessOperationBase businessTarget ? businessTarget.ErrorMessage : null;
-            return BusinessOperationInvocationResult.Success(businessResult, errorMessage);
+            return ExecutionResult.Failure(errorMessage ?? $"业务方法 {operationId} 执行返回 false。");
         }
         catch (TargetInvocationException ex) when (ex.InnerException is not null)
         {
@@ -134,8 +98,7 @@ public static class BusinessOperationInvoker
         }
         catch (Exception ex)
         {
-            string? errorMessage = target is BusinessOperationBase businessTarget ? businessTarget.ErrorMessage : null;
-            return BusinessOperationInvocationResult.Failure(ex.Message, errorMessage);
+            return ExecutionResult.Failure(ex.Message);
         }
     }
 

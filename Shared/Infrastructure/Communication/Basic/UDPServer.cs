@@ -1,5 +1,6 @@
 using Shared.Abstractions.Enum;
 using Shared.Abstractions.ICommunication;
+using Shared.Infrastructure.Communication;
 using Shared.Infrastructure.Extensions;
 using Shared.Models.Communication;
 using Shared.Models.Log;
@@ -11,7 +12,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Shared.Infrastructure.Communication
+namespace Shared.Infrastructure.Communication.Basic
 {
     [CommunicationAdapter(typeof(UdpServerRuntimeConfig))]
     public class UDPServer : CommunicationBase, ICommunication

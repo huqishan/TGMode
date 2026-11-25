@@ -11,21 +11,34 @@ using System.Windows.Media;
 
 namespace Module.Business.Features.OperationEditing.Views;
 
+/// <summary>
+/// 操作编辑器主视图：负责方法表选择联动、返回参数行刷新与 Lua 模板/脚本事件，
+/// 仅做界面状态同步，业务数据一律经由 OperationEditorViewModel 处理。
+/// </summary>
 public partial class OperationEditorView : UserControl
 {
     #region 私有字段与当前 ViewModel
 
+    /// <summary>程序自身正在刷新返回参数行标记，用于抑制 SelectionChanged 级联。</summary>
     private bool _isRefreshingReturnParameters;
+
+    /// <summary>程序正在刷新 Lua 模板下拉标记，用于抑制 SelectionChanged 级联。</summary>
     private bool _isRefreshingLuaScriptTemplates;
+
+    /// <summary>程序正在同步方法表选中行标记，用于抑制选中变化事件反向应用方法。</summary>
     private bool _isSynchronizingMethodSelection;
+
+    /// <summary>当前已订阅属性通知的 ViewModel，卸载或切换时解除订阅。</summary>
     private INotifyPropertyChanged? _subscribedViewModel;
 
+    /// <summary>以强类型方式获取当前数据上下文。</summary>
     private OperationEditorViewModel? ViewModel => DataContext as OperationEditorViewModel;
 
     #endregion
 
     #region 构造与生命周期
 
+    /// <summary>构造函数：挂接加载、卸载与数据上下文切换事件。</summary>
     public OperationEditorView()
     {
         InitializeComponent();
@@ -81,6 +94,7 @@ public partial class OperationEditorView : UserControl
 
     #region 方法与模板选择事件
 
+    /// <summary>方法表选中行变化：应用选中方法到编辑状态（程序性刷新或初始化时忽略）。</summary>
     private void OperationMethodDataGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_isRefreshingReturnParameters ||
@@ -94,6 +108,7 @@ public partial class OperationEditorView : UserControl
         ApplyMethod(methodItem);
     }
 
+    /// <summary>双击方法表行：应用双击方法到编辑状态。</summary>
     private void OperationMethodDataGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
         StationOperationMethodItem? methodItem =
@@ -107,6 +122,7 @@ public partial class OperationEditorView : UserControl
         e.Handled = true;
     }
 
+    /// <summary>Lua 模板下拉选择变化：将模板内容应用到当前编辑步骤（程序性刷新时忽略）。</summary>
     private void LuaScriptTemplateComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_isRefreshingLuaScriptTemplates ||
@@ -118,6 +134,7 @@ public partial class OperationEditorView : UserControl
         ViewModel?.ApplyLuaScriptTemplate(templateName);
     }
 
+    /// <summary>重新加载 Lua 模板候选并清空当前选中，避免残留模板名误触发应用。</summary>
     private void RefreshLuaScriptTemplateOptions()
     {
         _isRefreshingLuaScriptTemplates = true;
@@ -132,6 +149,7 @@ public partial class OperationEditorView : UserControl
         }
     }
 
+    /// <summary>输入参数单元格提交编辑：刷新编辑态并延后重建共享业务值候选。</summary>
     private void InvokeParameterDataGrid_CellEditEnding(object sender, DataGridCellEditEndingEventArgs e)
     {
         EnableParameterEditing();
@@ -224,6 +242,7 @@ public partial class OperationEditorView : UserControl
 
     #region ViewModel 属性通知
 
+    /// <summary>订阅当前 ViewModel 的属性通知，重复调用时先解除旧订阅。</summary>
     private void AttachViewModelSubscription()
     {
         if (ViewModel is not INotifyPropertyChanged propertyChanged || ReferenceEquals(_subscribedViewModel, propertyChanged))
@@ -236,6 +255,7 @@ public partial class OperationEditorView : UserControl
         _subscribedViewModel.PropertyChanged += ViewModel_PropertyChanged;
     }
 
+    /// <summary>解除指定 ViewModel 的属性通知订阅。</summary>
     private void DetachViewModelSubscription(INotifyPropertyChanged? propertyChanged)
     {
         if (propertyChanged is null)
@@ -250,6 +270,10 @@ public partial class OperationEditorView : UserControl
         }
     }
 
+    /// <summary>
+    /// 响应编辑器状态变化：方法/对象/指令变化时同步方法表选中行并刷新返回参数行，
+    /// 返回值集合名变化时仅刷新返回参数行。
+    /// </summary>
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(OperationEditorViewModel.EditingOperation)
@@ -302,6 +326,7 @@ public partial class OperationEditorView : UserControl
         }
     }
 
+    /// <summary>恢复非 Lua 步骤的参数编辑标记。</summary>
     private void EnableParameterEditing()
     {
         if (ViewModel is null || ViewModel.IsLuaOperationSelected)
@@ -312,6 +337,10 @@ public partial class OperationEditorView : UserControl
         ViewModel.EditingOperation.IsEditParameter = true;
     }
 
+    /// <summary>
+    /// 按当前编辑状态刷新返回参数行：Lua 步骤清空行（键在保存时从脚本提取），
+    /// 其它步骤以已保存行为快照整体替换。
+    /// </summary>
     private void RefreshReturnParametersFromEditorState()
     {
         if (ViewModel is null)
@@ -346,6 +375,7 @@ public partial class OperationEditorView : UserControl
         RefreshReturnParameters(editingOperation);
     }
 
+    /// <summary>以抑制级联的方式用指定步骤的返回值行整体替换编辑器返回参数行。</summary>
     private void RefreshReturnParameters(WorkStepOperation? operation)
     {
         if (ViewModel is null)

@@ -171,6 +171,25 @@ internal sealed class BusinessExecutionContext : IDisposable
         CancellationToken.ThrowIfCancellationRequested();
     }
 
+    /// <summary>执行控制状态的轮询间隔，单位为毫秒。</summary>
+    private const int ControlPollingIntervalMilliseconds = 50;
+
+    /// <summary>执行可响应暂停与取消请求的分段延时。</summary>
+    /// <param name="delayMilliseconds">延时总时长，单位为毫秒。</param>
+    public async Task DelayWithControlAsync(int delayMilliseconds)
+    {
+        int remaining = Math.Max(0, delayMilliseconds);
+        while (remaining > 0)
+        {
+            await WaitIfPausedAsync().ConfigureAwait(false);
+            ThrowIfCancellationRequested();
+
+            int delay = Math.Min(remaining, ControlPollingIntervalMilliseconds);
+            await Task.Delay(delay, CancellationToken).ConfigureAwait(false);
+            remaining -= delay;
+        }
+    }
+
     /// <summary>根据参数类型解析比较值；返回值和业务值从当前数据集合上下文读取，其余类型使用配置值。</summary>
     public string GetValue(
         string? parameterType,

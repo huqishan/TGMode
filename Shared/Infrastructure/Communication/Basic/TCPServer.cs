@@ -1,4 +1,5 @@
 using Shared.Abstractions.Enum;
+using Shared.Infrastructure.Communication;
 using Shared.Infrastructure.Extensions;
 using Shared.Models.Communication;
 using Shared.Models.Log;
@@ -13,7 +14,7 @@ using System.Threading.Tasks;
 using System.Linq;
 using Shared.Abstractions.ICommunication;
 
-namespace Shared.Infrastructure.Communication
+namespace Shared.Infrastructure.Communication.Basic
 {
     [CommunicationAdapter(typeof(TcpServerRuntimeConfig))]
     public class TCPServer : CommunicationBase, ICommunication, ICommunicationClientSource

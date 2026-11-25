@@ -332,7 +332,7 @@ internal static class OperationConfigurationStore
     }
 
     /// <summary>
-    /// 解析“名称=默认值”格式的占位符默认值文本，忽略空行和注释行。
+    /// 解析"名称=默认值"格式的占位符默认值文本，忽略空行和注释行。
     /// </summary>
     private static Dictionary<string, string> ParsePlaceholderValues(string text)
     {
@@ -390,11 +390,15 @@ internal static class OperationConfigurationStore
 /// <summary>
 /// 协议指令占位符定义。
 /// </summary>
+/// <param name="Name">占位符名称，与内容模板中的双花括号占位符一致。</param>
+/// <param name="Value">占位符默认值。</param>
 internal sealed record ProtocolPlaceholderDefinition(string Name, string Value);
 
 /// <summary>
 /// 协议及其指令的只读快照。
 /// </summary>
+/// <param name="Name">协议名称。</param>
+/// <param name="Commands">协议下的指令定义列表。</param>
 internal sealed record ProtocolSelectionItem(
     string Name,
     IReadOnlyList<ProtocolCommandSelectionItem> Commands);
@@ -402,6 +406,9 @@ internal sealed record ProtocolSelectionItem(
 /// <summary>
 /// 协议指令、占位符和返回值键的只读快照。
 /// </summary>
+/// <param name="Name">指令名称。</param>
+/// <param name="Placeholders">指令内容模板解析出的占位符及默认值。</param>
+/// <param name="ReturnValueKeys">指令解析结果定义的返回值键，已去重排序。</param>
 internal sealed record ProtocolCommandSelectionItem(
     string Name,
     IReadOnlyList<ProtocolPlaceholderDefinition> Placeholders,

@@ -31,9 +31,6 @@ public sealed class BusinessExecutionService
 {
     #region 常量与静态运行状态
 
-    /// <summary>执行控制状态的轮询间隔，单位为毫秒。</summary>
-    private const int ControlPollingIntervalMilliseconds = 50;
-
     /// <summary>用于解析命令文本中“{{参数名}}”占位符的正则表达式。</summary>
     private static readonly Regex PlaceholderRegex =
         new(@"\{\{\s*(?<name>[^{}\r\n]+?)\s*\}\}", RegexOptions.Compiled);
@@ -144,7 +141,6 @@ public sealed class BusinessExecutionService
         finally
         {
             ActiveBusinessExecutions.TryRemove(normalizedBusinessName, out _);
-            _Context.Dispose();
         }
     }
 
@@ -206,6 +202,9 @@ public sealed class BusinessExecutionService
                 }
             }
 
+            // 步骤前快照：用于 diff 出本步骤新增的数据。
+            Dictionary<string, string> datasBefore = new(_Context.Datas, StringComparer.OrdinalIgnoreCase);
+
             DateTime startTime = DateTime.Now;
             RaiseStepExecuting(new BusinessStepExecutionEventArgs(
                 businessName,
@@ -234,10 +233,12 @@ public sealed class BusinessExecutionService
 
             if (operation.DelayMilliseconds > 0)
             {
-                await DelayWithControlAsync(operation.DelayMilliseconds).ConfigureAwait(false);
+                await _Context.DelayWithControlAsync(operation.DelayMilliseconds).ConfigureAwait(false);
             }
 
-            await ProcessStepResultAsync(_Context, operation, output).ConfigureAwait(false);
+            // 步骤后 diff：本步骤新增的数据即该步骤返回值，新增键统一为“返回值集合名_数据键”。
+            Dictionary<string, string> stepReturnValues = CollectStepReturnValues(operation, datasBefore);
+            ProcessStepResult(operation, output, stepReturnValues);
 
             string message = output.IsSuccess
                 ? $"Step {stepNumber} finished: {operation.Summary}."
@@ -248,7 +249,7 @@ public sealed class BusinessExecutionService
                 stepNumber,
                 output.IsSuccess,
                 message,
-                null,
+                stepReturnValues,
                 startTime,
                 DateTime.Now));
 
@@ -282,30 +283,83 @@ public sealed class BusinessExecutionService
         return false;
     }
 
-    /// <summary>步骤执行后统一推送视图数据并执行可控延时；业务返回值已由业务方法直接写入上下文 Datas。</summary>
-    private async Task ProcessStepResultAsync(
-        BusinessExecutionContext context,
+    /// <summary>推送配置为显示视图的返回值；取不到本步骤返回值时回退步骤消息。</summary>
+    private void ProcessStepResult(
         WorkStepOperation operation,
-        ExecutionResult output)
+        ExecutionResult output,
+        IReadOnlyDictionary<string, string> stepReturnValues)
     {
-        string resultText = output.Message;
-
-        foreach (var rv in operation.ReturnValues.Where(rv => rv.IsShowView))
+        foreach (ReturnValue returnValue in operation.ReturnValues.Where(returnValue => returnValue.IsShowView))
         {
-            if (string.IsNullOrWhiteSpace(rv.ViewDataName))
+            if (string.IsNullOrWhiteSpace(returnValue.ViewDataName))
             {
-                return;
+                continue;
             }
 
             _eventAggregator?.GetEvent<Module.Business.Business.SystemBusiness.MessageShowView>().Publish(
                 new Module.Business.Business.SystemBusiness.MessageShowView
                 {
-                    Name = rv.ViewDataName,
-                    Value = resultText
+                    Name = returnValue.ViewDataName,
+                    Value = ResolveStepReturnValue(operation, returnValue, stepReturnValues, output)
                 });
         }
+    }
 
-       
+    /// <summary>
+    /// 比较步骤前快照与当前上下文数据，返回本步骤新增的数据（键统一为“返回值集合名_数据键”），
+    /// 并把上下文中的新增键同步规范为该形态，原键不再保留，后续步骤按返回值候选引用。
+    /// </summary>
+    private Dictionary<string, string> CollectStepReturnValues(
+        WorkStepOperation operation,
+        IReadOnlyDictionary<string, string> datasBefore)
+    {
+        // 与嵌套业务合并、编辑器返回值引用保持同一前缀约定：集合名为空时使用“_”。
+        string prefix = string.IsNullOrWhiteSpace(operation.ReturnValue)
+            ? "_"
+            : $"{operation.ReturnValue.Trim()}_";
+
+        Dictionary<string, string> normalizedDatas = new(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, string> stepReturnValues = new(StringComparer.OrdinalIgnoreCase);
+        foreach (KeyValuePair<string, string> pair in _Context.Datas)
+        {
+            bool isNewKey = !datasBefore.ContainsKey(pair.Key);
+            string key = isNewKey && !pair.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                ? prefix + pair.Key
+                : pair.Key;
+            normalizedDatas[key] = pair.Value;
+            if (isNewKey)
+            {
+                stepReturnValues[key] = pair.Value;
+            }
+        }
+
+        _Context.ResetDatas(normalizedDatas);
+        return stepReturnValues;
+    }
+
+    /// <summary>按“返回值集合名_返回参数名”优先、裸返回参数名其次的顺序取本步骤返回值，均未命中时回退步骤消息。</summary>
+    private static string ResolveStepReturnValue(
+        WorkStepOperation operation,
+        ReturnValue returnValue,
+        IReadOnlyDictionary<string, string> stepReturnValues,
+        ExecutionResult output)
+    {
+        string parameterName = returnValue.ReturnParameterName?.Trim() ?? string.Empty;
+        string collectionName = operation.ReturnValue?.Trim() ?? string.Empty;
+        if (!string.IsNullOrWhiteSpace(collectionName) &&
+            !string.IsNullOrWhiteSpace(parameterName) &&
+            stepReturnValues.TryGetValue($"{collectionName}_{parameterName}", out string? prefixedValue))
+        {
+            return prefixedValue;
+        }
+
+        if (!string.IsNullOrWhiteSpace(parameterName) &&
+            stepReturnValues.TryGetValue(parameterName, out string? value))
+        {
+            return value;
+        }
+
+        return output.Message;
     }
 
     /// <summary>按操作类型分派：嵌套业务、Lua、判断或业务方法执行分支。</summary>
@@ -391,7 +445,7 @@ public sealed class BusinessExecutionService
         if (isSystemOperation || BusinessOperationCatalog.Find(catalogDeviceId, operationId) is not null)
         {
             Dictionary<string, string> parameterValues = ResolveOperationParameterValues(operation);
-            BusinessOperationInvocationResult result = await BusinessOperationInvoker
+            ExecutionResult result = await BusinessOperationInvoker
                 .InvokeAsync(
                     isSystemOperation ? "System" : catalogDeviceId,
                     operationId,
@@ -402,17 +456,9 @@ public sealed class BusinessExecutionService
 
             _Context.ThrowIfCancellationRequested();
 
-            // 业务返回值已由业务方法直接写入上下文 Datas，此处不再做前缀合并。
-            if (result.IsSuccess && result.BusinessResult)
-            {
-                return ExecutionResult.Success(string.Empty);
-            }
-
-            // 业务方法返回 false：优先使用业务类设置的失败原因，未设置时使用兜底消息。
-            string failureMessage = result.IsSuccess
-                ? result.ErrorMessage ?? $"业务方法 {operationId} 执行返回 false。"
-                : result.Message;
-            return ExecutionResult.Failure(failureMessage);
+            // 业务返回值已由业务方法直接写入上下文 Datas，此处不再做前缀合并；
+            // 业务方法返回 false 或调用异常已在 Invoker 内归一为失败结果。
+            return result;
         }
 
         return await ExecuteDeviceOperationAsync(operation)
@@ -440,7 +486,29 @@ public sealed class BusinessExecutionService
             return ExecutionResult.Failure(ex.Message);
         }
 
-        string resultText = string.Join(", ", results.Select(item => item?.ToString() ?? string.Empty));
+        // 脚本返回 table 时（LuaManage 已把 LuaTable 转为键值字典）按键值对写入数据字典：
+        // 步骤后 diff 会把新增键自动规范化为“返回值集合名_键”，供后续步骤按“返回值”类型引用。
+        foreach (object scriptResult in results)
+        {
+            if (scriptResult is not Dictionary<string, object?> table)
+            {
+                _Context.SetValue("Data", scriptResult?.ToString() ?? string.Empty);
+                continue;
+            }
+
+            foreach (KeyValuePair<string, object?> pair in table)
+            {
+                _Context.SetValue(pair.Key, pair.Value?.ToString() ?? string.Empty);
+            }
+        }
+
+        string resultText = string.Join(", ", results.Select(item => item switch
+        {
+            Dictionary<string, object?> table => string.Join(
+                ", ",
+                table.Select(pair => $"{pair.Key}={pair.Value?.ToString() ?? string.Empty}")),
+            _ => item?.ToString() ?? string.Empty
+        }));
         return ExecutionResult.Success(resultText);
     }
 
@@ -459,7 +527,7 @@ public sealed class BusinessExecutionService
 
         return result
             ? ExecutionResult.Success(string.Empty)
-            : ExecutionResult.Failure($"Judge method '{relationOperator}' returned false.");
+            : ExecutionResult.Failure(string.Empty);
     }
 
     #endregion
@@ -593,14 +661,64 @@ public sealed class BusinessExecutionService
     private Dictionary<string, string> ResolveOperationParameterValues(
         WorkStepOperation operation)
     {
+        return ResolveOperationParameterValues(_Context, operation);
+    }
+
+    /// <summary>
+    /// 在指定上下文作用域解析步骤输入参数；供流程图节点等调用方在数据字典被重置前完成预解析。
+    /// </summary>
+    internal static Dictionary<string, string> ResolveOperationParameterValues(
+        BusinessExecutionContext context,
+        WorkStepOperation operation)
+    {
         return operation.Parameters
             .OrderBy(parameter => parameter.Num)
             .Where(parameter => !string.IsNullOrWhiteSpace(parameter.ParameterName))
             .GroupBy(parameter => parameter.ParameterName.Trim(), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(
                 group => group.Key,
-                group => _Context.GetValue(group.First().ParameterType, group.First().Value),
+                group => context.GetValue(group.First().ParameterType, group.First().Value),
                 StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// 解析流程图节点步骤的入参与条件值：输入参数按当前作用域解析；
+    /// 条件执行配置中“返回值/业务值”类型的左右值快照当前数据，键沿用左右值文本，
+    /// 保证执行器重置数据字典后的内部求值仍能按同名键命中。
+    /// </summary>
+    internal static Dictionary<string, string> ResolveNodeParameterValues(
+        BusinessExecutionContext context,
+        WorkStepOperation operation)
+    {
+        Dictionary<string, string> parameterValues = ResolveOperationParameterValues(context, operation);
+        ConditionExecution? condition = operation.ConditionExecution;
+        if (condition is not null)
+        {
+            AppendContextSnapshotValue(parameterValues, context, condition.LeftParameterType, condition.LeftValue);
+            AppendContextSnapshotValue(parameterValues, context, condition.RightParameterType, condition.RightValue);
+        }
+
+        return parameterValues;
+    }
+
+    /// <summary>仅对引用上下文数据的类型写入快照键；配置值等字面类型由内部求值直接取原文，不写入字典。</summary>
+    private static void AppendContextSnapshotValue(
+        Dictionary<string, string> target,
+        BusinessExecutionContext context,
+        string? parameterType,
+        string? name)
+    {
+        string type = parameterType?.Trim() ?? string.Empty;
+        string key = name?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return;
+        }
+
+        if (type is "返回值" or "业务值")
+        {
+            target[key] = context.GetValue(type, key);
+        }
     }
 
     /// <summary>将外部业务参数整合为字典，键忽略大小写。</summary>
@@ -640,21 +758,6 @@ public sealed class BusinessExecutionService
         return configuredWorkSteps
             .FirstOrDefault(item => string.Equals(item.Name?.Trim(), businessName, StringComparison.OrdinalIgnoreCase))
             ?.Operations;
-    }
-
-    /// <summary>执行可响应暂停与取消请求的分段延时。</summary>
-    private async Task DelayWithControlAsync(int delayMilliseconds)
-    {
-        int remaining = Math.Max(0, delayMilliseconds);
-        while (remaining > 0)
-        {
-            await _Context.WaitIfPausedAsync().ConfigureAwait(false);
-            _Context.ThrowIfCancellationRequested();
-
-            int delay = Math.Min(remaining, ControlPollingIntervalMilliseconds);
-            await Task.Delay(delay, _Context.CancellationToken).ConfigureAwait(false);
-            remaining -= delay;
-        }
     }
 
     /// <summary>触发步骤开始执行事件。</summary>

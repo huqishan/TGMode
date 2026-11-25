@@ -35,6 +35,17 @@ public sealed record BusinessParameterDescriptor(
     int Sequence);
 
 /// <summary>
+/// 业务方法返回值描述，来自方法上的 BusinessReturn 特性，供配置界面生成返回值行参考。
+/// </summary>
+/// <param name="Name">返回值数据键名，与业务方法内 SetValue 写入的键一致。</param>
+/// <param name="DisplayName">返回值显示名称。</param>
+/// <param name="Sequence">声明顺序号，从 1 开始。</param>
+public sealed record BusinessReturnDescriptor(
+    string Name,
+    string DisplayName,
+    int Sequence);
+
+/// <summary>
 /// 业务方法描述，用于统一表达“设备支持哪些业务、业务需要哪些参数、返回什么类型”。
 /// </summary>
 /// <param name="DeviceId">设备唯一标识。</param>
@@ -44,6 +55,7 @@ public sealed record BusinessParameterDescriptor(
 /// <param name="Description">业务方法说明文本。</param>
 /// <param name="ReturnTypeName">返回值类型名称。</param>
 /// <param name="Parameters">业务方法参数列表。</param>
+/// <param name="Returns">业务方法返回值声明列表。</param>
 public sealed record BusinessOperationDescriptor(
     string DeviceId,
     string DeviceName,
@@ -51,90 +63,7 @@ public sealed record BusinessOperationDescriptor(
     string DisplayName,
     string Description,
     string ReturnTypeName,
-    IReadOnlyList<BusinessParameterDescriptor> Parameters);
-
-#endregion
-
-#region 调用结果模型
-
-/// <summary>
-/// 业务方法调用结果，统一承载调用是否成功、业务方法 bool 结果与失败原因；
-/// 业务返回值由业务方法直接写入执行上下文 ReturnValues。
-/// </summary>
-public sealed class BusinessOperationInvocationResult
-{
-    /// <summary>
-    /// 创建业务方法调用结果。
-    /// </summary>
-    /// <param name="isSuccess">调用是否成功（未抛异常）。</param>
-    /// <param name="message">失败或提示消息。</param>
-    /// <param name="businessResult">业务方法 bool 返回值；调用失败时为 false。</param>
-    /// <param name="errorMessage">业务类设置的失败原因。</param>
-    /// <param name="result">业务方法返回值（bool）。</param>
-    private BusinessOperationInvocationResult(
-        bool isSuccess,
-        string message,
-        bool businessResult,
-        string? errorMessage,
-        object? result)
-    {
-        IsSuccess = isSuccess;
-        Message = message ?? string.Empty;
-        BusinessResult = businessResult;
-        ErrorMessage = errorMessage;
-        Result = result;
-    }
-
-    /// <summary>
-    /// 调用是否成功（未抛异常）。
-    /// </summary>
-    public bool IsSuccess { get; }
-
-    /// <summary>
-    /// 失败或提示消息。
-    /// </summary>
-    public string Message { get; }
-
-    /// <summary>
-    /// 业务方法 bool 返回值，即业务执行结果；调用失败时为 false。
-    /// </summary>
-    public bool BusinessResult { get; }
-
-    /// <summary>
-    /// 业务类设置的失败原因；未设置时为空。
-    /// </summary>
-    public string? ErrorMessage { get; }
-
-    /// <summary>
-    /// 业务方法返回值（bool）。
-    /// </summary>
-    public object? Result { get; }
-
-    /// <summary>
-    /// 创建调用成功结果；业务成败由 BusinessResult 表达。
-    /// </summary>
-    /// <param name="businessResult">业务方法 bool 返回值。</param>
-    /// <param name="errorMessage">业务类设置的失败原因。</param>
-    /// <returns>成功的业务调用结果。</returns>
-    public static BusinessOperationInvocationResult Success(
-        bool businessResult,
-        string? errorMessage)
-    {
-        return new BusinessOperationInvocationResult(true, string.Empty, businessResult, errorMessage, businessResult);
-    }
-
-    /// <summary>
-    /// 创建调用失败结果（业务方法抛出异常）。
-    /// </summary>
-    /// <param name="message">失败消息。</param>
-    /// <param name="errorMessage">业务类设置的失败原因。</param>
-    /// <returns>失败的业务调用结果。</returns>
-    public static BusinessOperationInvocationResult Failure(
-        string message,
-        string? errorMessage)
-    {
-        return new BusinessOperationInvocationResult(false, message, false, errorMessage, false);
-    }
-}
+    IReadOnlyList<BusinessParameterDescriptor> Parameters,
+    IReadOnlyList<BusinessReturnDescriptor> Returns);
 
 #endregion
