@@ -16,3 +16,6 @@ TestResults/
 
 # 临时排查产物（无头浏览器配置、放大截图等）
 TempProbe/
+
+# 交互原型（设计参考，不纳入版本控制）
+DesignPrototypes/
