@@ -1,4 +1,4 @@
-using ControlLibrary;
+﻿using ControlLibrary;
 using ControlLibrary.Controls.FlowchartEditor.Models;
 using Newtonsoft.Json;
 using System.Windows.Media;
@@ -10,31 +10,14 @@ namespace Module.Business.Features.StationConfiguration;
 /// 单个工位配置档案。
 /// 包含工位基础信息（名称、编码、启用状态）与该工位的流程图执行流程文档。
 /// </summary>
-public sealed class StationProfile : ViewModelProperties
+public sealed class StationProfile : ViewModelBase
 {
-    #region 私有字段
+    #region Properties
+
+    #region 工位唯一标识
 
     /// <summary>工位唯一标识，新建时自动生成。</summary>
     private string _id = Guid.NewGuid().ToString("N");
-
-    /// <summary>工位名称。</summary>
-    private string _stationName = "Station-01";
-
-    /// <summary>工位编码。</summary>
-    private string _stationCode = "ST-01";
-
-    /// <summary>是否启用，停用工位不参与通信测试。</summary>
-    private bool _isEnabled = true;
-
-    /// <summary>最后修改时间。</summary>
-    private DateTime _lastModifiedAt = DateTime.Now;
-
-    /// <summary>工位绑定的流程图执行流程文档。</summary>
-    private FlowchartDocument _flowchartDocument = new();
-
-    #endregion
-
-    #region 绑定属性
 
     /// <summary>工位唯一标识，空值时回退为自动生成。</summary>
     public string Id
@@ -42,6 +25,13 @@ public sealed class StationProfile : ViewModelProperties
         get => _id;
         set => SetField(ref _id, string.IsNullOrWhiteSpace(value) ? Guid.NewGuid().ToString("N") : value.Trim());
     }
+
+    #endregion
+
+    #region 工位名称
+
+    /// <summary>工位名称。</summary>
+    private string _stationName = "Station-01";
 
     /// <summary>工位名称，变化时同步刷新摘要展示。</summary>
     public string StationName
@@ -56,6 +46,13 @@ public sealed class StationProfile : ViewModelProperties
         }
     }
 
+    #endregion
+
+    #region 工位编码
+
+    /// <summary>工位编码。</summary>
+    private string _stationCode = "ST-01";
+
     /// <summary>工位编码，变化时同步刷新摘要展示。</summary>
     public string StationCode
     {
@@ -68,6 +65,13 @@ public sealed class StationProfile : ViewModelProperties
             }
         }
     }
+
+    #endregion
+
+    #region 是否启用
+
+    /// <summary>是否启用，停用工位不参与通信测试。</summary>
+    private bool _isEnabled = true;
 
     /// <summary>是否启用，变化时同步刷新摘要展示。</summary>
     public bool IsEnabled
@@ -82,6 +86,13 @@ public sealed class StationProfile : ViewModelProperties
         }
     }
 
+    #endregion
+
+    #region 最后修改时间
+
+    /// <summary>最后修改时间。</summary>
+    private DateTime _lastModifiedAt = DateTime.Now;
+
     /// <summary>最后修改时间，缺省值回退为当前时间。</summary>
     public DateTime LastModifiedAt
     {
@@ -95,12 +106,23 @@ public sealed class StationProfile : ViewModelProperties
         }
     }
 
+    #endregion
+
+    #region 流程图文档
+
+    /// <summary>工位绑定的流程图执行流程文档。</summary>
+    private FlowchartDocument _flowchartDocument = new();
+
     /// <summary>工位绑定的流程图文档，赋值时做深拷贝防止外部引用篡改。</summary>
     public FlowchartDocument FlowchartDocument
     {
         get => _flowchartDocument;
         set => SetField(ref _flowchartDocument, CloneFlowchartDocument(value));
     }
+
+    #endregion
+
+    #endregion
 
     /// <summary>启用状态展示文案。</summary>
     [JsonIgnore]
@@ -113,8 +135,6 @@ public sealed class StationProfile : ViewModelProperties
     /// <summary>最后修改时间展示文案。</summary>
     [JsonIgnore]
     public string LastModifiedText => LastModifiedAt.ToString("yyyy-MM-dd HH:mm:ss");
-
-    #endregion
 
     #region 复制方法
 
@@ -198,7 +218,7 @@ public sealed class StationProfile : ViewModelProperties
 /// 流程图节点模板。
 /// 仅由界面使用，定义工具面板中可拖拽创建的节点类型、默认文字与主题色。
 /// </summary>
-public sealed class FlowchartNodeTemplate : ViewModelProperties
+public sealed class FlowchartNodeTemplate : ViewModelBase
 {
     /// <summary>构造函数，初始化模板的展示信息。</summary>
     /// <param name="displayName">面板展示名称。</param>
@@ -228,22 +248,14 @@ public sealed class FlowchartNodeTemplate : ViewModelProperties
 /// <summary>
 /// 单个流程图配置项。
 /// </summary>
-public sealed class FlowchartProfile : ViewModelProperties
+public sealed class FlowchartProfile : ViewModelBase
 {
-    #region 私有字段
+    #region Properties
+
+    #region 流程图唯一标识
 
     /// <summary>流程图唯一标识，新建时自动生成。</summary>
     private string _id = Guid.NewGuid().ToString("N");
-
-    /// <summary>流程图名称。</summary>
-    private string _name = "流程图1";
-
-    /// <summary>流程图文档内容。</summary>
-    private FlowchartDocument _document = new();
-
-    #endregion
-
-    #region 绑定属性
 
     /// <summary>流程图唯一标识，空值时回退为自动生成。</summary>
     public string Id
@@ -252,12 +264,26 @@ public sealed class FlowchartProfile : ViewModelProperties
         set => SetField(ref _id, string.IsNullOrWhiteSpace(value) ? Guid.NewGuid().ToString("N") : value.Trim());
     }
 
+    #endregion
+
+    #region 流程图名称
+
+    /// <summary>流程图名称。</summary>
+    private string _name = "流程图1";
+
     /// <summary>流程图名称。</summary>
     public string Name
     {
         get => _name;
         set => SetField(ref _name, value ?? string.Empty, true);
     }
+
+    #endregion
+
+    #region 流程图文档内容
+
+    /// <summary>流程图文档内容。</summary>
+    private FlowchartDocument _document = new();
 
     /// <summary>流程图文档内容，赋值时深拷贝并刷新摘要。</summary>
     public FlowchartDocument Document
@@ -274,6 +300,10 @@ public sealed class FlowchartProfile : ViewModelProperties
         }
     }
 
+    #endregion
+
+    #endregion
+
     /// <summary>节点数量。</summary>
     [JsonIgnore]
     public int NodeCount => Document.Nodes?.Count ?? 0;
@@ -289,8 +319,6 @@ public sealed class FlowchartProfile : ViewModelProperties
     /// <summary>列表摘要：节点数 / 连线数。</summary>
     [JsonIgnore]
     public string Summary => $"{NodeCount} 个节点 / {ConnectionCount} 条连线";
-
-    #endregion
 
     #region 复制方法
 
@@ -368,6 +396,82 @@ public sealed class FlowchartProfile : ViewModelProperties
         OnPropertyChanged(nameof(NodeCountText));
         OnPropertyChanged(nameof(ConnectionCount));
         OnPropertyChanged(nameof(Summary));
+    }
+
+    #endregion
+}
+/// <summary>
+/// 工位配置页绑定模型：承载搜索关键字、页面状态提示与流程图执行状态等界面绑定属性。
+/// </summary>
+public sealed class StationConfigurationPresentationModel : ViewModelBase
+{
+    #region 搜索关键字
+
+    private string _searchText = string.Empty;
+
+    /// <summary>工位搜索关键字，变化时由 ViewModel 刷新过滤。</summary>
+    public string SearchText
+    {
+        get => _searchText;
+        set => SetField(ref _searchText, value ?? string.Empty);
+    }
+
+    #endregion
+
+    #region 页面状态提示文本
+
+    private string _pageStatusText = "等待编辑";
+
+    /// <summary>页面状态提示文本。</summary>
+    public string PageStatusText
+    {
+        get => _pageStatusText;
+        set => SetField(ref _pageStatusText, value);
+    }
+
+    #endregion
+
+    #region 页面状态提示画刷
+
+    private Brush _pageStatusBrush = StatusBrushes.Neutral;
+
+    /// <summary>页面状态提示画刷。</summary>
+    public Brush PageStatusBrush
+    {
+        get => _pageStatusBrush;
+        set => SetField(ref _pageStatusBrush, value);
+    }
+
+    #endregion
+
+    #region 流程图执行状态
+
+    private bool _isExecuting;
+
+    /// <summary>是否正在执行流程图，变化时由 ViewModel 刷新 CanEdit 与命令状态。</summary>
+    public bool IsExecuting
+    {
+        get => _isExecuting;
+        set => SetField(ref _isExecuting, value);
+    }
+
+    private bool _isPaused;
+
+    /// <summary>流程图执行是否暂停，变化时由 ViewModel 刷新命令状态。</summary>
+    public bool IsPaused
+    {
+        get => _isPaused;
+        set => SetField(ref _isPaused, value);
+    }
+
+    #endregion
+
+    #region 状态颜色缓存
+
+    private static class StatusBrushes
+    {
+        public static readonly Brush Neutral =
+            new SolidColorBrush((Color)ColorConverter.ConvertFromString("#64748B"));
     }
 
     #endregion

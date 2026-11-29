@@ -1,4 +1,4 @@
-using ControlLibrary;
+﻿using ControlLibrary;
 using ControlLibrary.Controls.MessageDialog;
 using Module.Business.Features.BusinessConfiguration.Services;
 using Module.Business.Features.BusinessConfiguration.ViewModels.PresentationModels;
@@ -24,7 +24,7 @@ namespace Module.Business.Features.OperationEditing.ViewModels;
 /// 步骤操作编辑器视图模型。
 /// 编辑弹框的临时状态、参数集合和返回参数集合均由该类独立持有，方案页面只接收最终保存结果。
 /// </summary>
-public sealed class OperationEditorViewModel : ViewModelProperties
+public sealed class OperationEditorViewModel : ViewModelBase
 {
     #region 私有字段
 
@@ -40,7 +40,9 @@ public sealed class OperationEditorViewModel : ViewModelProperties
     private bool _isInitializingOperationDrawer;
     private WorkStepOperation _editingOperation = new();
     private bool _isNewOperation;
-    private bool _isOpen;
+
+    /// <summary>界面绑定模型，承载抽屉开关等绑定属性。</summary>
+    private readonly OperationEditorPresentationModel _model = new();
     // 返回值候选按来源分别保存，刷新界面时再统一去重，避免方案上下文与外部上下文互相覆盖。
     private readonly List<string> _parameterReturnValueOptions = new();
     private readonly List<string> _workStepValueOptions = new();
@@ -58,6 +60,16 @@ public sealed class OperationEditorViewModel : ViewModelProperties
     /// </summary>
     public OperationEditorViewModel()
     {
+        _model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(OperationEditorPresentationModel.IsOpen))
+            {
+                OnPropertyChanged(nameof(IsOpen));
+                OnPropertyChanged(nameof(Title));
+                OnPropertyChanged(nameof(BtnTitle));
+            }
+        };
+
         AttachEditingOperation(_editingOperation);
         SaveCommand = new RelayCommand(_ => Save());
         CloseCommand = new RelayCommand(_ => Close());
@@ -157,7 +169,17 @@ public sealed class OperationEditorViewModel : ViewModelProperties
 
             DetachEditingOperation(_editingOperation);
             _editingOperation = value;
-            AttachEditingOperation(_editingOperation);
+            _model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(OperationEditorPresentationModel.IsOpen))
+            {
+                OnPropertyChanged(nameof(IsOpen));
+                OnPropertyChanged(nameof(Title));
+                OnPropertyChanged(nameof(BtnTitle));
+            }
+        };
+
+        AttachEditingOperation(_editingOperation);
             OnPropertyChanged();
             OnPropertyChanged(nameof(HasVisibleReturnValueName));
         }
@@ -185,20 +207,8 @@ public sealed class OperationEditorViewModel : ViewModelProperties
     /// <summary>当前编辑步骤是否为嵌套业务执行（输入/返回参数以业务内部清单镜像填充）。</summary>
     public bool IsBusinessOperationSelected => IsBusinessOperationObject(EditingOperation.OperationObjectName);
 
-    /// <summary>抽屉是否展开。</summary>
-    public bool IsOpen
-    {
-        get => _isOpen;
-        private set
-        {
-            if (_isOpen != value)
-            {
-                SetEditorField(ref _isOpen, value);
-                OnPropertyChanged(nameof(Title));
-                OnPropertyChanged(nameof(BtnTitle));
-            }
-        }
-    }
+    /// <summary>抽屉是否展开（转发自绑定模型），供抽屉依赖属性绑定与动画桥接。</summary>
+    public bool IsOpen => _model.IsOpen;
 
     /// <summary>抽屉标题：新建时为“新建步骤”，编辑时为“编辑步骤”。</summary>
     public string Title => _isNewOperation ? "新建步骤" : "编辑步骤";
@@ -416,7 +426,7 @@ public sealed class OperationEditorViewModel : ViewModelProperties
     /// </summary>
     public void Close()
     {
-        IsOpen = false;
+        _model.IsOpen = false;
         EditingOperation = new WorkStepOperation();
         _isNewOperation = false;
         _operationContext = null;
@@ -508,7 +518,7 @@ public sealed class OperationEditorViewModel : ViewModelProperties
                     }));
         }
 
-        BusinessOperationDescriptor? businessOperation = BusinessOperationBindingResolver.FindOperationForOperationObject(operationObject, null, invokeMethod);
+        BusinessOperationDescriptor? businessOperation = BusinessOperationCatalog.FindOperationForOperationObject(operationObject, null, invokeMethod);
         if (businessOperation is not null)
         {
             return CreateOperationParametersFromBusinessOperation(businessOperation);
@@ -705,7 +715,7 @@ public sealed class OperationEditorViewModel : ViewModelProperties
                     }
                 }
 
-                foreach (BusinessOperationDescriptor operation in BusinessOperationBindingResolver.GetOperationsForOperationObject(EditingOperation.OperationObjectName))
+                foreach (BusinessOperationDescriptor operation in BusinessOperationCatalog.GetOperationsForOperationObject(EditingOperation.OperationObjectName))
                 {
                     InvokeMethodOptions.Add(operation.OperationId);
                     StationOperationMethodCollection.Add(new StationOperationMethodItem
@@ -837,7 +847,7 @@ public sealed class OperationEditorViewModel : ViewModelProperties
                 out string protocolName,
                 out string commandName))
         {
-            BusinessOperationDescriptor? businessOperation = BusinessOperationBindingResolver.FindOperationForOperationObject(
+            BusinessOperationDescriptor? businessOperation = BusinessOperationCatalog.FindOperationForOperationObject(
                 EditingOperation.OperationObjectName,
                 null,
                 EditingOperation.PCommandName);
@@ -935,7 +945,7 @@ public sealed class OperationEditorViewModel : ViewModelProperties
             SelectedEditingReturnParameter = EditingOperation.ReturnValues.FirstOrDefault();
             OnPropertyChanged(nameof(Title));
             OnPropertyChanged(nameof(BtnTitle));
-            IsOpen = true;
+            _model.IsOpen = true;
         }
         finally
         {
@@ -1008,7 +1018,7 @@ public sealed class OperationEditorViewModel : ViewModelProperties
             return new ObservableCollection<ReturnValue>(operation.ReturnValues.Select(item => item.Clone()));
         }
 
-        BusinessOperationDescriptor? businessOperation = BusinessOperationBindingResolver.FindOperationForOperationObject(
+        BusinessOperationDescriptor? businessOperation = BusinessOperationCatalog.FindOperationForOperationObject(
             operation.OperationObjectName,
             null,
             operation.PCommandName);

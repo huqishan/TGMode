@@ -13,26 +13,8 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
     /// 操作对象与指令/方法、返回值集合名、Lua 脚本、输入参数、返回值行与条件执行都在此承载。
     /// 集合与子实体的变化会通过事件订阅上浮，供编辑器识别未保存修改。
     /// </summary>
-    public sealed class WorkStepOperation : ViewModelProperties
+    public sealed class WorkStepOperation : ViewModelBase
     {
-        #region 私有字段
-
-        private string _id = Guid.NewGuid().ToString("N");
-        private int _num = 1;
-        private string _operationObjectName = "System";
-        private string _pCommandName = string.Empty;
-        private string _returnValue = string.Empty;
-        private string _luaScript = string.Empty;
-        private string _summary = string.Empty;
-        private int _delayMilliseconds;
-        private bool _isEditParameter;
-        private bool _isChecked;
-        private ObservableCollection<InputParameter> _parameters = new();
-        private ObservableCollection<ReturnValue> _returnValues = new();
-        private ConditionExecution _conditionExecution = new();
-
-        #endregion
-
         #region 构造函数
 
         public WorkStepOperation()
@@ -44,7 +26,12 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
 
         #endregion
 
-        #region 属性
+        #region Properties
+
+        #region 步骤唯一标识
+
+        /// <summary>步骤唯一标识。</summary>
+        private string _id = Guid.NewGuid().ToString("N");
 
         /// <summary>
         /// 步骤唯一标识
@@ -55,6 +42,13 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
             set => SetField(ref _id, string.IsNullOrWhiteSpace(value) ? Guid.NewGuid().ToString("N") : value.Trim());
         }
 
+        #endregion
+
+        #region 序号
+
+        /// <summary>步骤序号，最小为 1。</summary>
+        private int _num = 1;
+
         /// <summary>
         /// 序号
         /// </summary>
@@ -64,6 +58,13 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
             set => SetField(ref _num, Math.Max(1, value));
         }
 
+        #endregion
+
+        #region 操作对象名称
+
+        /// <summary>操作对象名称，默认 System 系统方法。</summary>
+        private string _operationObjectName = "System";
+
         /// <summary>
         /// 操作对象名称（如"System"或具体设备名称）
         /// </summary>
@@ -72,6 +73,13 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
             get => _operationObjectName;
             set => SetField(ref _operationObjectName, value ?? string.Empty, true);
         }
+
+        #endregion
+
+        #region 指令/方法名
+
+        /// <summary>指令/方法名，变化时驱动编辑器重建参数行与返回值行。</summary>
+        private string _pCommandName = string.Empty;
 
         /// <summary>
         /// 指令/方法名：随操作对象而异——协议指令名、业务方法 Id（含 System 方法）、嵌套业务名，Lua 步骤为 "Lua"。
@@ -83,6 +91,13 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
             set => SetField(ref _pCommandName, value ?? string.Empty, true);
         }
 
+        #endregion
+
+        #region 返回值集合名
+
+        /// <summary>返回值集合名（返回值键的前缀）。</summary>
+        private string _returnValue = string.Empty;
+
         /// <summary>
         /// 返回值集合名（返回值键的前缀），与返回值键组成“集合名_返回值键”供后续步骤按名引用。
         /// </summary>
@@ -91,6 +106,13 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
             get => _returnValue;
             set => SetField(ref _returnValue, value ?? string.Empty, true);
         }
+
+        #endregion
+
+        #region Lua脚本内容
+
+        /// <summary>Lua 脚本内容。</summary>
+        private string _luaScript = string.Empty;
 
         /// <summary>
         /// Lua 脚本内容
@@ -101,6 +123,13 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
             set => SetField(ref _luaScript, value ?? string.Empty);
         }
 
+        #endregion
+
+        #region 步骤摘要
+
+        /// <summary>步骤摘要。</summary>
+        private string _summary = string.Empty;
+
         /// <summary>
         /// 步骤摘要，用于配置界面展示、搜索以及执行过程记录。
         /// </summary>
@@ -109,6 +138,13 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
             get => _summary;
             set => SetField(ref _summary, value ?? string.Empty, true);
         }
+
+        #endregion
+
+        #region 延时时间
+
+        /// <summary>延时时间（毫秒），最小为 0。</summary>
+        private int _delayMilliseconds;
 
         /// <summary>
         /// 延时时间
@@ -119,6 +155,13 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
             set => SetField(ref _delayMilliseconds, Math.Max(0, value));
         }
 
+        #endregion
+
+        #region 是否修改了参数
+
+        /// <summary>是否修改了参数。</summary>
+        private bool _isEditParameter;
+
         /// <summary>
         /// 是否修改了参数
         /// </summary>
@@ -127,6 +170,13 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
             get => _isEditParameter;
             set => SetField(ref _isEditParameter, value);
         }
+
+        #endregion
+
+        #region 是否选中
+
+        /// <summary>是否选中，仅服务于界面批量操作，不参与序列化。</summary>
+        private bool _isChecked;
 
         /// <summary>
         /// 是否选中
@@ -137,6 +187,13 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
             get => _isChecked;
             set => SetField(ref _isChecked, value);
         }
+
+        #endregion
+
+        #region 输入参数集合
+
+        /// <summary>输入参数集合，随集合与子项变化上浮事件。</summary>
+        private ObservableCollection<InputParameter> _parameters = new();
 
         /// <summary>
         /// 输入参数集合
@@ -158,6 +215,13 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
             }
         }
 
+        #endregion
+
+        #region 返回值集合
+
+        /// <summary>返回值集合，随集合与子项变化上浮事件。</summary>
+        private ObservableCollection<ReturnValue> _returnValues = new();
+
         /// <summary>
         /// 返回值集合
         /// </summary>
@@ -177,6 +241,13 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
                 OnPropertyChanged();
             }
         }
+
+        #endregion
+
+        #region 条件执行配置
+
+        /// <summary>条件执行配置，变化时重新订阅子实体事件。</summary>
+        private ConditionExecution _conditionExecution = new();
 
         /// <summary>
         /// 条件执行配置。该实体跟随步骤一起克隆和保存，未启用时执行器可直接忽略其余字段。
@@ -198,6 +269,9 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
                 OnPropertyChanged();
             }
         }
+
+        #endregion
+
         #endregion
 
         #region 集合通知
@@ -342,46 +416,89 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
     /// <summary>
     /// 步骤条件执行视图实体，保存条件两侧参数、关系符及判断失败后的跳转配置。
     /// </summary>
-    public sealed class ConditionExecution : ViewModelProperties
+    public sealed class ConditionExecution : ViewModelBase
     {
-        #region 私有字段
+        #region Properties
 
-        private bool _isEnabled=false;
-        private string _leftParameterType = "设置值";
-        private string _leftValue = string.Empty;
-        private string _relationOperator = "NA";
-        private string _rightParameterType = "设置值";
-        private string _rightValue = string.Empty;
-        private bool _isNgJumpEnabled;
-        private string _ngJumpStepId = string.Empty;
+        #region 是否启用条件执行
 
-        #endregion
-
-        #region 属性
+        /// <summary>是否启用条件执行。</summary>
+        private bool _isEnabled = false;
 
         /// <summary>是否启用条件执行；未启用时执行器跳过条件求值。</summary>
         public bool IsEnabled { get => _isEnabled; set => SetField(ref _isEnabled, value); }
 
+        #endregion
+
+        #region 条件左侧参数类型
+
+        /// <summary>条件左侧参数的取值类型。</summary>
+        private string _leftParameterType = "设置值";
+
         /// <summary>条件左侧参数的取值类型（设置值/返回值/业务值等）。</summary>
         public string LeftParameterType { get => _leftParameterType; set => SetField(ref _leftParameterType, value ?? string.Empty, true); }
+
+        #endregion
+
+        #region 条件左侧取值
+
+        /// <summary>条件左侧取值。</summary>
+        private string _leftValue = string.Empty;
 
         /// <summary>条件左侧取值：按左侧类型解释（设置值时为字面值，返回值/业务值时为数据键名）。</summary>
         public string LeftValue { get => _leftValue; set => SetField(ref _leftValue, value ?? string.Empty); }
 
+        #endregion
+
+        #region 关系符
+
+        /// <summary>关系符。</summary>
+        private string _relationOperator = "NA";
+
         /// <summary>关系符（如 =、>、<、!= 等），决定左右值的比较方式。</summary>
         public string RelationOperator { get => _relationOperator; set => SetField(ref _relationOperator, value ?? string.Empty, true); }
+
+        #endregion
+
+        #region 条件右侧参数类型
+
+        /// <summary>条件右侧参数的取值类型。</summary>
+        private string _rightParameterType = "设置值";
 
         /// <summary>条件右侧参数的取值类型。</summary>
         public string RightParameterType { get => _rightParameterType; set => SetField(ref _rightParameterType, value ?? string.Empty, true); }
 
+        #endregion
+
+        #region 条件右侧取值
+
+        /// <summary>条件右侧取值。</summary>
+        private string _rightValue = string.Empty;
+
         /// <summary>条件右侧取值，解释规则与左侧一致。</summary>
         public string RightValue { get => _rightValue; set => SetField(ref _rightValue, value ?? string.Empty); }
+
+        #endregion
+
+        #region 是否启用NG跳转
+
+        /// <summary>判断 NG 时是否启用跳转到指定步骤。</summary>
+        private bool _isNgJumpEnabled;
 
         /// <summary>判断 NG 时是否启用跳转到指定步骤。</summary>
         public bool IsNgJumpEnabled { get => _isNgJumpEnabled; set => SetField(ref _isNgJumpEnabled, value); }
 
+        #endregion
+
+        #region NG跳转目标步骤
+
+        /// <summary>判断 NG 跳转的目标步骤 Id。</summary>
+        private string _ngJumpStepId = string.Empty;
+
         /// <summary>判断 NG 跳转的目标步骤 Id；目标不存在时执行器按失败终止。</summary>
         public string NgJumpStepId { get => _ngJumpStepId; set => SetField(ref _ngJumpStepId, value ?? string.Empty, true); }
+
+        #endregion
 
         #endregion
 
@@ -410,20 +527,14 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
     /// 步骤输入参数实体：参数名按类型从上下文取值（设置值字面量、返回值键、业务值键），
     /// 执行时由执行器写入业务数据字典。
     /// </summary>
-    public sealed class InputParameter : ViewModelProperties
+    public sealed class InputParameter : ViewModelBase
     {
-        #region 私有字段
+        #region Properties
 
+        #region 步骤唯一标识
+
+        /// <summary>步骤唯一标识。</summary>
         private string _id = Guid.NewGuid().ToString("N");
-        private int _num = 1;
-        private string _parameterName = string.Empty;
-        private string _parameterType = "设置值";
-        private string _value = string.Empty;
-        private string _description = string.Empty;
-
-        #endregion
-
-        #region 属性
 
         /// <summary>
         /// 步骤唯一标识
@@ -433,6 +544,13 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
             get => _id;
             set => SetField(ref _id, string.IsNullOrWhiteSpace(value) ? Guid.NewGuid().ToString("N") : value.Trim());
         }
+
+        #endregion
+
+        #region 序号
+
+        /// <summary>步骤序号，最小为 1。</summary>
+        private int _num = 1;
 
         /// <summary>
         /// 序号
@@ -445,6 +563,14 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
                 SetField(ref _num, Math.Max(1, value));
             }
         }
+
+        #endregion
+
+        #region 参数名称
+
+        /// <summary>参数名称。</summary>
+        private string _parameterName = string.Empty;
+
         /// <summary>
         /// 参数名称
         /// </summary>
@@ -453,6 +579,13 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
             get => _parameterName;
             set => SetField(ref _parameterName, value ?? string.Empty, true);
         }
+
+        #endregion
+
+        #region 参数类型
+
+        /// <summary>参数类型。</summary>
+        private string _parameterType = "设置值";
 
         /// <summary>
         /// 参数类型（设置值/返回值/全局值）
@@ -463,6 +596,13 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
             set => SetField(ref _parameterType, value ?? string.Empty, true);
         }
 
+        #endregion
+
+        #region 参数取值
+
+        /// <summary>参数取值。</summary>
+        private string _value = string.Empty;
+
         /// <summary>
         /// 设置值字面量，或返回值/业务值类型下的数据键名（如“集合名_返回值键”）。
         /// </summary>
@@ -472,12 +612,21 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
             set => SetField(ref _value, value ?? string.Empty, true);
         }
 
+        #endregion
+
+        #region 参数说明
+
+        /// <summary>参数说明。</summary>
+        private string _description = string.Empty;
+
         /// <summary>参数说明，展示在编辑器参数表格中。</summary>
         public string Description
         {
             get => _description;
             set => SetField(ref _description, value ?? string.Empty, true);
         }
+
+        #endregion
 
         #endregion
 
@@ -505,7 +654,7 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
     /// </summary>
     public sealed class InputParameterEditorItem
     {
-        #region 构造与属性
+        #region 构造函数
 
         /// <summary>创建编辑行，包装指定的业务输入参数。</summary>
         /// <param name="parameter">被包装的业务输入参数，不允许为空。</param>
@@ -514,32 +663,26 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
             Parameter = parameter ?? throw new ArgumentNullException(nameof(parameter));
         }
 
+        #endregion
+
         /// <summary>
         /// 当前编辑行对应的业务输入参数。
         /// </summary>
         public InputParameter Parameter { get; }
-
-        #endregion
     }
 
     /// <summary>
     /// 步骤返回值行实体：“返回值键”与步骤的返回值集合名组成后续步骤引用的完整键，
     /// 并可勾选“显示”将该返回值推送至界面；键名由编辑器按来源（特性声明/脚本提取/镜像行）自动生成。
     /// </summary>
-    public sealed class ReturnValue : ViewModelProperties
+    public sealed class ReturnValue : ViewModelBase
     {
-        #region 私有字段
+        #region Properties
 
+        #region 步骤唯一标识
+
+        /// <summary>步骤唯一标识。</summary>
         private string _id = Guid.NewGuid().ToString("N");
-        private int _num = 1;
-        private string _returnParameterName = string.Empty;
-        private bool _isShowView;
-        private string _viewDataName = string.Empty;
-        private string _unit = string.Empty;
-
-        #endregion
-
-        #region 属性
 
         /// <summary>
         /// 步骤唯一标识
@@ -550,6 +693,13 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
             set => SetField(ref _id, string.IsNullOrWhiteSpace(value) ? Guid.NewGuid().ToString("N") : value.Trim());
         }
 
+        #endregion
+
+        #region 序号
+
+        /// <summary>返回值行序号，最小为 1。</summary>
+        private int _num = 1;
+
         /// <summary>
         /// 序号
         /// </summary>
@@ -558,6 +708,13 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
             get => _num;
             set => SetField(ref _num, Math.Max(1, value));
         }
+
+        #endregion
+
+        #region 返回值键
+
+        /// <summary>返回值键，变化时联动刷新显示名称。</summary>
+        private string _returnParameterName = string.Empty;
 
         /// <summary>
         /// 返回值键：业务方法写入的数据键（对应 BusinessReturn 特性声明、Lua 返回表键或嵌套内层键），
@@ -575,6 +732,13 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
             }
         }
 
+        #endregion
+
+        #region 是否显示到界面
+
+        /// <summary>是否显示到界面。</summary>
+        private bool _isShowView;
+
         /// <summary>
         /// 是否显示到界面；勾选后执行器按返回值键取实际值推送视图层。
         /// </summary>
@@ -583,6 +747,13 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
             get => _isShowView;
             set => SetField(ref _isShowView, value);
         }
+
+        #endregion
+
+        #region 显示数据名称
+
+        /// <summary>显示到界面的数据名称；未单独设置时回退使用返回值键。</summary>
+        private string _viewDataName = string.Empty;
 
         /// <summary>
         /// 显示到界面的数据名称；未单独设置时使用返回值参数名称。
@@ -593,6 +764,13 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
             set => SetField(ref _viewDataName, value ?? string.Empty, true);
         }
 
+        #endregion
+
+        #region 返回值单位
+
+        /// <summary>返回值单位。</summary>
+        private string _unit = string.Empty;
+
         /// <summary>
         /// 返回值单位。
         /// </summary>
@@ -601,6 +779,8 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
             get => _unit;
             set => SetField(ref _unit, value ?? string.Empty, true);
         }
+
+        #endregion
 
         #endregion
 
@@ -622,4 +802,22 @@ namespace Module.Business.Features.OperationEditing.ViewModels.PresentationModel
 
         #endregion
     }
-}
+
+/// <summary>
+/// 步骤编辑抽屉绑定模型：承载抽屉开关等界面绑定属性。
+/// </summary>
+public sealed class OperationEditorPresentationModel : ViewModelBase
+{
+    #region 抽屉打开状态
+
+    private bool _isOpen;
+
+    /// <summary>抽屉是否展开，变化时由 ViewModel 通知界面动画桥接与标题刷新。</summary>
+    public bool IsOpen
+    {
+        get => _isOpen;
+        set => SetField(ref _isOpen, value);
+    }
+
+    #endregion
+}}

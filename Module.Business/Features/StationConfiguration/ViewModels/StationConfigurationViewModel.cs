@@ -1,4 +1,4 @@
-using ControlLibrary;
+﻿using ControlLibrary;
 using ControlLibrary.ControlViews.Flowchart;
 using ControlLibrary.Controls.FlowchartEditor.Control;
 using ControlLibrary.Controls.FlowchartEditor.Models;
@@ -33,7 +33,7 @@ namespace Module.Business.Features.StationConfiguration;
 /// <summary>
 /// 工位配置页面视图模型，负责工位列表、流程图导入导出和执行控制状态。
 /// </summary>
-public sealed class StationConfigurationViewModel : ViewModelProperties
+public sealed class StationConfigurationViewModel : ViewModelBase
 {
     #region 样式字段
 
@@ -103,29 +103,9 @@ public sealed class StationConfigurationViewModel : ViewModelProperties
     private StationProfile? _selectedStation;
 
     /// <summary>
-    /// 工位搜索关键字。
+    /// 界面绑定模型，承载搜索关键字、页面状态提示与流程图执行状态等绑定属性。
     /// </summary>
-    private string _searchText = string.Empty;
-
-    /// <summary>
-    /// 页面顶部状态文本。
-    /// </summary>
-    private string _pageStatusText = "等待编辑";
-
-    /// <summary>
-    /// 页面顶部状态画刷。
-    /// </summary>
-    private Brush _pageStatusBrush = NeutralBrush;
-
-    /// <summary>
-    /// 是否正在执行流程图。
-    /// </summary>
-    private bool _isExecuting;
-
-    /// <summary>
-    /// 当前流程图是否已暂停。
-    /// </summary>
-    private bool _isPaused;
+    private readonly StationConfigurationPresentationModel _model = new();
 
     /// <summary>
     /// 当前实际运行流程图所属的工位名称，执行期间不随界面选中项变化。
@@ -162,6 +142,8 @@ public sealed class StationConfigurationViewModel : ViewModelProperties
     /// </summary>
     public StationConfigurationViewModel()
     {
+        _model.PropertyChanged += OnModelPropertyChanged;
+
         Stations.CollectionChanged += Stations_CollectionChanged;
         HookStations(Stations);
 
@@ -183,13 +165,13 @@ public sealed class StationConfigurationViewModel : ViewModelProperties
         ExportFlowchartCommand = new RelayCommand(ExportFlowchart, _ => SelectedStation is not null);
         ExecuteFlowchartCommand = new RelayCommand(
             async parameter => await ExecuteFlowchartAsync(parameter),
-            _ => SelectedStation is not null && !IsExecuting);
+            _ => SelectedStation is not null && !_model.IsExecuting);
         PauseFlowchartCommand = new RelayCommand(
             TogglePauseFlowchart,
-            _ => SelectedStation is not null && IsExecuting);
+            _ => SelectedStation is not null && _model.IsExecuting);
         StopFlowchartCommand = new RelayCommand(
             StopFlowchart,
-            _ => SelectedStation is not null && IsExecuting);
+            _ => SelectedStation is not null && _model.IsExecuting);
     }
 
     #endregion
@@ -211,21 +193,9 @@ public sealed class StationConfigurationViewModel : ViewModelProperties
     public ObservableCollection<FlowchartNodeTemplate> NodeTemplates { get; } = new();
 
     /// <summary>
-    /// 工位搜索关键字。
+    /// 界面绑定模型，承载搜索关键字、页面状态提示与流程图执行状态等绑定属性。
     /// </summary>
-    public string SearchText
-    {
-        get => _searchText;
-        set
-        {
-            if (!SetField(ref _searchText, value ?? string.Empty))
-            {
-                return;
-            }
-
-            StationsView.Refresh();
-        }
-    }
+    public StationConfigurationPresentationModel Model => _model;
 
     /// <summary>
     /// 当前选中的工位配置。
@@ -249,51 +219,22 @@ public sealed class StationConfigurationViewModel : ViewModelProperties
     }
 
     /// <summary>
-    /// 页面状态提示文本。
+    /// 搜索文本变化时刷新列表过滤，执行/暂停状态变化时刷新 CanEdit 与命令可用状态。
     /// </summary>
-    public string PageStatusText
+    private void OnModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        get => _pageStatusText;
-        private set => SetField(ref _pageStatusText, value);
-    }
-
-    /// <summary>
-    /// 页面状态提示画刷。
-    /// </summary>
-    public Brush PageStatusBrush
-    {
-        get => _pageStatusBrush;
-        private set => SetField(ref _pageStatusBrush, value);
-    }
-
-    /// <summary>
-    /// 是否正在执行流程图。
-    /// </summary>
-    public bool IsExecuting
-    {
-        get => _isExecuting;
-        private set
+        switch (e.PropertyName)
         {
-            if (SetField(ref _isExecuting, value))
-            {
+            case nameof(StationConfigurationPresentationModel.SearchText):
+                StationsView.Refresh();
+                break;
+            case nameof(StationConfigurationPresentationModel.IsExecuting):
                 OnPropertyChanged(nameof(CanEdit));
                 RaiseCommandStatesChanged();
-            }
-        }
-    }
-
-    /// <summary>
-    /// 流程图执行是否暂停。
-    /// </summary>
-    public bool IsPaused
-    {
-        get => _isPaused;
-        private set
-        {
-            if (SetField(ref _isPaused, value))
-            {
+                break;
+            case nameof(StationConfigurationPresentationModel.IsPaused):
                 RaiseCommandStatesChanged();
-            }
+                break;
         }
     }
 
@@ -330,7 +271,7 @@ public sealed class StationConfigurationViewModel : ViewModelProperties
     /// </summary>
     public string NodeOperationEditorTitle => IsEditingDecisionNode ? "编辑判断块" : "编辑步骤";
 
-    public bool CanEdit => !IsExecuting;
+    public bool CanEdit => !_model.IsExecuting;
 
     /// <summary>
     /// 工位数量显示文本。
@@ -827,8 +768,8 @@ public sealed class StationConfigurationViewModel : ViewModelProperties
             return;
         }
 
-        IsExecuting = true;
-        IsPaused = false;
+        _model.IsExecuting = true;
+        _model.IsPaused = false;
         _executingStationName = SelectedStation.StationName.Trim();
         SetExecutionStatus("状态：正在启动流程图", NeutralBrush);
 
@@ -872,8 +813,8 @@ public sealed class StationConfigurationViewModel : ViewModelProperties
         {
             FlowchartExecutionService.NodeExecuting -= nodeExecutingHandler;
             editor.ClearExecutionPosition();
-            IsPaused = false;
-            IsExecuting = false;
+            _model.IsPaused = false;
+            _model.IsExecuting = false;
             _executingStationName = string.Empty;
         }
     }
@@ -890,12 +831,12 @@ public sealed class StationConfigurationViewModel : ViewModelProperties
             return;
         }
 
-        ExecutionControlActionResult result = IsPaused
+        ExecutionControlActionResult result = _model.IsPaused
             ? FlowchartExecutionService.Continue(_executingStationName)
             : FlowchartExecutionService.Pause(_executingStationName);
         if (result.IsSuccess)
         {
-            IsPaused = !IsPaused;
+            _model.IsPaused = !_model.IsPaused;
         }
 
         SetExecutionStatus($"状态：{result.Message}", result.IsSuccess ? NeutralBrush : WarningBrush);
@@ -916,7 +857,7 @@ public sealed class StationConfigurationViewModel : ViewModelProperties
         ExecutionControlActionResult result = FlowchartExecutionService.Stop(_executingStationName);
         if (result.IsSuccess)
         {
-            IsPaused = false;
+            _model.IsPaused = false;
         }
 
         SetExecutionStatus($"状态：{result.Message}", result.IsSuccess ? NeutralBrush : WarningBrush);
@@ -1048,12 +989,12 @@ public sealed class StationConfigurationViewModel : ViewModelProperties
             return false;
         }
 
-        if (string.IsNullOrWhiteSpace(SearchText))
+        if (string.IsNullOrWhiteSpace(_model.SearchText))
         {
             return true;
         }
 
-        string keyword = SearchText.Trim();
+        string keyword = _model.SearchText.Trim();
         return Contains(station.StationName, keyword) ||
                Contains(station.StationCode, keyword);
     }
@@ -1119,7 +1060,7 @@ public sealed class StationConfigurationViewModel : ViewModelProperties
     /// <param name="station">参数 station。</param>
     private void SelectCreatedStation(StationProfile station)
     {
-        SearchText = string.Empty;
+        _model.SearchText = string.Empty;
         StationsView.Refresh();
         SelectedStation = station;
         StationsView.MoveCurrentTo(station);
@@ -1217,8 +1158,8 @@ public sealed class StationConfigurationViewModel : ViewModelProperties
     /// <param name="brush">参数 brush。</param>
     private void SetPageStatus(string text, Brush brush)
     {
-        PageStatusText = text;
-        PageStatusBrush = brush;
+        _model.PageStatusText = text;
+        _model.PageStatusBrush = brush;
     }
 
     /// <summary>

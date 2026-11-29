@@ -1,4 +1,4 @@
-using ControlLibrary;
+﻿using ControlLibrary;
 using Module.Business.Features.LuaScriptConfiguration.Models;
 using Module.Business.Features.SchemeConfiguration.Models;
 using Module.Business.Features.StationConfiguration.Models;
@@ -19,7 +19,7 @@ namespace Module.Business.Features.LuaScriptConfiguration;
 /// <summary>
 /// Lua 脚本配置视图模型，负责脚本列表的增删改查和本地 JSON 存储。
 /// </summary>
-public sealed class LuaScriptViewModel : ViewModelProperties
+public sealed class LuaScriptViewModel : ViewModelBase
 {
     #region 常量与样式字段
 
@@ -62,14 +62,9 @@ public sealed class LuaScriptViewModel : ViewModelProperties
     private LuaScriptProfile? _selectedProfile;
 
     /// <summary>
-    /// 页面底部状态文本。
+    /// 界面绑定模型，承载页面状态提示等绑定属性。
     /// </summary>
-    private string _pageStatusText = "等待输入";
-
-    /// <summary>
-    /// 页面底部状态提示颜色。
-    /// </summary>
-    private Brush _pageStatusBrush = NeutralBrush;
+    private readonly LuaScriptPresentationModel _model = new();
 
     #endregion
 
@@ -139,22 +134,9 @@ public sealed class LuaScriptViewModel : ViewModelProperties
     }
 
     /// <summary>
-    /// 页面状态显示文本。
+    /// 界面绑定模型，承载页面状态提示等绑定属性。
     /// </summary>
-    public string PageStatusText
-    {
-        get => _pageStatusText;
-        private set => SetField(ref _pageStatusText, value);
-    }
-
-    /// <summary>
-    /// 页面状态显示颜色。
-    /// </summary>
-    public Brush PageStatusBrush
-    {
-        get => _pageStatusBrush;
-        private set => SetField(ref _pageStatusBrush, value);
-    }
+    public LuaScriptPresentationModel Model => _model;
 
     #endregion
 
@@ -595,8 +577,8 @@ public sealed class LuaScriptViewModel : ViewModelProperties
     /// <param name="brush">状态颜色。</param>
     private void SetPageStatus(string text, Brush brush)
     {
-        PageStatusText = text;
-        PageStatusBrush = brush;
+        _model.PageStatusText = text;
+        _model.PageStatusBrush = brush;
     }
 
     /// <summary>

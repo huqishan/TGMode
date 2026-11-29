@@ -1,4 +1,4 @@
-using ControlLibrary;
+﻿using ControlLibrary;
 using Module.Communication.Features.DeviceCommunicationConfig.Models;
 using Module.Communication.Features.DeviceCommunicationConfig.ViewModels.PresentationModels;
 using Shared.Abstractions.Enum;
@@ -979,7 +979,7 @@ namespace Module.Communication.Configuration
     /// <summary>
     /// 连接参数动态字段的界面绑定模型。
     /// </summary>
-    public sealed class DeviceCommunicationConfigFieldViewModel : ViewModelProperties
+    public sealed class DeviceCommunicationConfigFieldViewModel : ViewModelBase
     {
         #region 字段
 

@@ -1,3 +1,7 @@
+﻿using ControlLibrary;
+using Shared.Abstractions.Enum;
+using System.Windows.Media;
+
 namespace Module.Communication.Features.DeviceCommunicationConfig.ViewModels.PresentationModels
 {
     #region 通用选项模型
@@ -211,6 +215,223 @@ namespace Module.Communication.Features.DeviceCommunicationConfig.ViewModels.Pre
         /// 指令显示名称。
         /// </summary>
         public string DisplayName => $"{ProtocolName} / {CommandName}";
+    }
+
+    #endregion
+
+    #region 设备通信配置页绑定模型
+
+    /// <summary>
+    /// 设备通信配置页绑定模型：承载搜索文本、报文收发文本、PLC 测试输入、抽屉状态与通信状态展示。
+    /// </summary>
+    public sealed class DeviceCommunicationConfigPresentationModel : ViewModelBase
+    {
+        #region 配置列表搜索文本
+
+        private string _searchText = string.Empty;
+
+        /// <summary>左侧配置列表搜索关键字。</summary>
+        public string SearchText
+        {
+            get => _searchText;
+            set => SetField(ref _searchText, value ?? string.Empty);
+        }
+
+        #endregion
+
+        #region 协议库搜索文本
+
+        private string _availableProtocolSearchText = string.Empty;
+
+        /// <summary>协议列表抽屉搜索关键字。</summary>
+        public string AvailableProtocolSearchText
+        {
+            get => _availableProtocolSearchText;
+            set => SetField(ref _availableProtocolSearchText, value ?? string.Empty);
+        }
+
+        #endregion
+
+        #region 指令库搜索文本
+
+        private string _supportedProtocolCommandSearchText = string.Empty;
+
+        /// <summary>指令列表抽屉搜索关键字。</summary>
+        public string SupportedProtocolCommandSearchText
+        {
+            get => _supportedProtocolCommandSearchText;
+            set => SetField(ref _supportedProtocolCommandSearchText, value ?? string.Empty);
+        }
+
+        #endregion
+
+        #region 报文发送文本
+
+        private string _sendText = string.Empty;
+
+        /// <summary>当前待发送报文。</summary>
+        public string SendText
+        {
+            get => _sendText;
+            set => SetField(ref _sendText, value ?? string.Empty);
+        }
+
+        #endregion
+
+        #region 接收日志文本
+
+        private string _receiveText = string.Empty;
+
+        /// <summary>接收区和日志区的完整文本内容。</summary>
+        public string ReceiveText
+        {
+            get => _receiveText;
+            set => SetField(ref _receiveText, value ?? string.Empty);
+        }
+
+        #endregion
+
+        #region PLC 测试地址
+
+        private string _plcAddress = "D100";
+
+        /// <summary>PLC 读写测试地址。</summary>
+        public string PlcAddress
+        {
+            get => _plcAddress;
+            set => SetField(ref _plcAddress, value ?? string.Empty);
+        }
+
+        #endregion
+
+        #region PLC 测试长度
+
+        private string _plcLength = "1";
+
+        /// <summary>PLC 读写测试长度。</summary>
+        public string PlcLength
+        {
+            get => _plcLength;
+            set => SetField(ref _plcLength, value ?? string.Empty);
+        }
+
+        #endregion
+
+        #region PLC 写入值
+
+        private string _plcWriteValue = "0";
+
+        /// <summary>PLC 写入测试值。</summary>
+        public string PlcWriteValue
+        {
+            get => _plcWriteValue;
+            set => SetField(ref _plcWriteValue, value ?? string.Empty);
+        }
+
+        #endregion
+
+        #region PLC 测试数据类型
+
+        private string _selectedPlcDataType = DataType.Decimal.ToString();
+
+        /// <summary>PLC 读写测试当前选择的数据类型。</summary>
+        public string SelectedPlcDataType
+        {
+            get => _selectedPlcDataType;
+            set => SetField(ref _selectedPlcDataType, value ?? DataType.Decimal.ToString());
+        }
+
+        #endregion
+
+        #region 选中的服务端客户端
+
+        private ConnectedClientOption? _selectedServerClient;
+
+        /// <summary>TCP 服务端模式下当前选中的客户端。</summary>
+        public ConnectedClientOption? SelectedServerClient
+        {
+            get => _selectedServerClient;
+            set => SetField(ref _selectedServerClient, value);
+        }
+
+        #endregion
+
+        #region 协议列表抽屉打开状态
+
+        private bool _isProtocolLibraryOpen;
+
+        /// <summary>协议列表抽屉是否处于打开状态。</summary>
+        public bool IsProtocolLibraryOpen
+        {
+            get => _isProtocolLibraryOpen;
+            set => SetField(ref _isProtocolLibraryOpen, value);
+        }
+
+        #endregion
+
+        #region 指令列表抽屉打开状态
+
+        private bool _isProtocolCommandLibraryOpen;
+
+        /// <summary>指令列表抽屉是否处于打开状态。</summary>
+        public bool IsProtocolCommandLibraryOpen
+        {
+            get => _isProtocolCommandLibraryOpen;
+            set => SetField(ref _isProtocolCommandLibraryOpen, value);
+        }
+
+        #endregion
+
+        #region 通信状态文本
+
+        private string _connectionStatusText = "未连接";
+
+        /// <summary>顶部通信状态文案。</summary>
+        public string ConnectionStatusText
+        {
+            get => _connectionStatusText;
+            set => SetField(ref _connectionStatusText, value);
+        }
+
+        #endregion
+
+        #region 通信状态颜色
+
+        private Brush _connectionStatusBrush = StatusBrushes.Neutral;
+
+        /// <summary>顶部通信状态文案对应的画刷。</summary>
+        public Brush ConnectionStatusBrush
+        {
+            get => _connectionStatusBrush;
+            set => SetField(ref _connectionStatusBrush, value);
+        }
+
+        #endregion
+
+        #region 状态颜色缓存
+
+        private static class StatusBrushes
+        {
+            public static readonly Brush Success =
+                new SolidColorBrush((Color)ColorConverter.ConvertFromString("#16A34A"));
+
+            public static readonly Brush Warning =
+                new SolidColorBrush((Color)ColorConverter.ConvertFromString("#EA580C"));
+
+            public static readonly Brush Neutral =
+                new SolidColorBrush((Color)ColorConverter.ConvertFromString("#64748B"));
+        }
+
+        /// <summary>成功状态颜色。</summary>
+        public static Brush SuccessBrush => StatusBrushes.Success;
+
+        /// <summary>警告状态颜色。</summary>
+        public static Brush WarningBrush => StatusBrushes.Warning;
+
+        /// <summary>中性状态颜色。</summary>
+        public static Brush NeutralBrush => StatusBrushes.Neutral;
+
+        #endregion
     }
 
     #endregion

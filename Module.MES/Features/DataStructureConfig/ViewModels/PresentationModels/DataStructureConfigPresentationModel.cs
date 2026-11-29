@@ -16,22 +16,14 @@ public enum DataStructureFieldDropMode
     After,
     AsChild
 }
+
 #region 数据结构配置模型
 
 /// <summary>
 /// 单个数据结构配置，供列表和编辑区绑定。
 /// </summary>
-public sealed class DataStructureProfile : ViewModelProperties
+public sealed class DataStructureProfile : ViewModelBase
 {
-    #region 字段
-
-    private string _name = string.Empty;
-    private string _structureType = "JSON";
-    private DateTime _lastModifiedAt = DateTime.Now;
-    private ObservableCollection<DataStructureLayout> _structure = new();
-
-    #endregion
-
     #region 构造方法
 
     public DataStructureProfile()
@@ -41,8 +33,11 @@ public sealed class DataStructureProfile : ViewModelProperties
 
     #endregion
 
-    #region 基础属性
+    #region 名称
 
+    private string _name = string.Empty;
+
+    /// <summary>数据结构名称。</summary>
     public string Name
     {
         get => _name;
@@ -55,6 +50,13 @@ public sealed class DataStructureProfile : ViewModelProperties
         }
     }
 
+    #endregion
+
+    #region 结构类型
+
+    private string _structureType = "JSON";
+
+    /// <summary>结构类型（JSON / XML / SOAP 等）。</summary>
     public string StructureType
     {
         get => _structureType;
@@ -67,6 +69,13 @@ public sealed class DataStructureProfile : ViewModelProperties
         }
     }
 
+    #endregion
+
+    #region 最后修改时间
+
+    private DateTime _lastModifiedAt = DateTime.Now;
+
+    /// <summary>最后修改时间。</summary>
     public DateTime LastModifiedAt
     {
         get => _lastModifiedAt;
@@ -79,6 +88,13 @@ public sealed class DataStructureProfile : ViewModelProperties
         }
     }
 
+    #endregion
+
+    #region 结构字段集合
+
+    private ObservableCollection<DataStructureLayout> _structure = new();
+
+    /// <summary>结构字段集合。</summary>
     public ObservableCollection<DataStructureLayout> Structure
     {
         get => _structure;
@@ -98,9 +114,10 @@ public sealed class DataStructureProfile : ViewModelProperties
         }
     }
 
-    public string Summary => $"{StructureType} · 修改于 {LastModifiedAt:yyyy-MM-dd HH:mm}";
-
     #endregion
+
+    /// <summary>配置摘要文案。</summary>
+    public string Summary => $"{StructureType} · 修改于 {LastModifiedAt:yyyy-MM-dd HH:mm}";
 
     #region 复制与加载方法
 
@@ -192,19 +209,19 @@ public sealed class DataStructureProfile : ViewModelProperties
 /// <summary>
 /// 数据结构配置的本地文件存储模型。
 /// </summary>
-public sealed class DataStructureProfileDocument : ViewModelProperties
+public sealed class DataStructureProfileDocument : ViewModelBase
 {
-    #region 存储属性
-
+    /// <summary>数据结构名称。</summary>
     public string? Name { get; set; }
 
+    /// <summary>结构类型。</summary>
     public string? StructureType { get; set; }
 
+    /// <summary>最后修改时间。</summary>
     public DateTime LastModifiedAt { get; set; }
 
+    /// <summary>结构字段集合。</summary>
     public List<DataStructureLayoutDocument>? Structure { get; set; }
-
-    #endregion
 
     #region 转换方法
 
@@ -250,37 +267,46 @@ public sealed class DataStructureProfileDocument : ViewModelProperties
 /// <summary>
 /// 数据结构字段的本地文件存储模型。
 /// </summary>
-public sealed class DataStructureLayoutDocument : ViewModelProperties
+public sealed class DataStructureLayoutDocument : ViewModelBase
 {
-    #region 存储属性
-
+    /// <summary>客户端编码。</summary>
     public string? ClientCode { get; set; }
 
+    /// <summary>MES 编码。</summary>
     public string? MesCode { get; set; }
 
+    /// <summary>数据类型。</summary>
     public string? DataType { get; set; }
 
+    /// <summary>默认值。</summary>
     public string? DefaultValue { get; set; }
 
+    /// <summary>是否允许为空。</summary>
     public bool IsNull { get; set; }
 
+    /// <summary>是否循环。</summary>
     public bool IsWhile { get; set; }
 
+    /// <summary>循环次数。</summary>
     public int WhileCount { get; set; }
 
+    /// <summary>保持次数。</summary>
     public int KeepCount { get; set; }
 
+    /// <summary>XML 命名空间。</summary>
     public string? XmlNamespace { get; set; }
 
+    /// <summary>判定值。</summary>
     public string? JudgeValue { get; set; }
 
+    /// <summary>OK 提示文本。</summary>
     public string? OKText { get; set; }
 
+    /// <summary>NG 提示文本。</summary>
     public string? NGText { get; set; }
 
+    /// <summary>子字段集合。</summary>
     public List<DataStructureLayoutDocument>? Children { get; set; }
-
-    #endregion
 
     #region 转换方法
 
@@ -339,26 +365,8 @@ public sealed class DataStructureLayoutDocument : ViewModelProperties
 /// <summary>
 /// 数据结构字段节点，供 TreeView 和详情抽屉绑定。
 /// </summary>
-public sealed class DataStructureLayout : ViewModelProperties
+public sealed class DataStructureLayout : ViewModelBase
 {
-    #region 字段
-
-    private string _clientCode = string.Empty;
-    private string _mesCode = string.Empty;
-    private string _dataType = "String";
-    private string _defaultValue = string.Empty;
-    private bool _isNull;
-    private int _whileCount;
-    private int _keepCount;
-    private string _xmlNamespace = string.Empty;
-    private string _judgeValue = string.Empty;
-    private string _okText = string.Empty;
-    private string _ngText = string.Empty;
-    private bool _isSelected;
-    private ObservableCollection<DataStructureLayout> _children = new();
-
-    #endregion
-
     #region 构造与事件
 
     public DataStructureLayout()
@@ -370,11 +378,15 @@ public sealed class DataStructureLayout : ViewModelProperties
 
     #endregion
 
-    #region 绑定属性
-
+    /// <summary>可选数据类型列表。</summary>
     [JsonIgnore]
     public IReadOnlyList<string> DataTypes => new List<string> { "String", "Bool", "Int", "Double", "DateTime", "Array", "List", "Model", "StepModel","NULL", "XMLNamespace", "XMLPROPERTY", "JSON","SOAP" };
 
+    #region 选中状态
+
+    private bool _isSelected;
+
+    /// <summary>节点选中状态。</summary>
     [JsonIgnore]
     public bool IsSelected
     {
@@ -391,76 +403,162 @@ public sealed class DataStructureLayout : ViewModelProperties
         }
     }
 
+    #endregion
+
+    #region 客户端编码
+
+    private string _clientCode = string.Empty;
+
+    /// <summary>客户端编码。</summary>
     public string ClientCode
     {
         get => _clientCode;
         set => SetContentField(ref _clientCode, value ?? string.Empty);
     }
 
+    #endregion
+
+    #region MES 编码
+
+    private string _mesCode = string.Empty;
+
+    /// <summary>MES 编码。</summary>
     public string MesCode
     {
         get => _mesCode;
         set => SetContentField(ref _mesCode, value ?? string.Empty);
     }
 
+    #endregion
+
+    #region 数据类型
+
+    private string _dataType = "String";
+
+    /// <summary>数据类型。</summary>
     public string DataType
     {
         get => _dataType;
         set => SetContentField(ref _dataType, value);
     }
 
+    #endregion
+
+    #region 默认值
+
+    private string _defaultValue = string.Empty;
+
+    /// <summary>默认值。</summary>
     public string DefaultValue
     {
         get => _defaultValue;
         set => SetContentField(ref _defaultValue, value ?? string.Empty);
     }
 
+    #endregion
+
+    #region 允许为空
+
+    private bool _isNull;
+
+    /// <summary>是否允许为空。</summary>
     public bool IsNull
     {
         get => _isNull;
         set => SetContentField(ref _isNull, value);
     }
+
+    #endregion
+
+    /// <summary>是否循环（由循环次数派生）。</summary>
     public bool IsWhile
     {
         get => _whileCount > 0;
     }
 
+    #region 循环次数
+
+    private int _whileCount;
+
+    /// <summary>循环次数。</summary>
     public int WhileCount
     {
         get => _whileCount;
         set => SetContentField(ref _whileCount, value);
     }
 
+    #endregion
+
+    #region 保持次数
+
+    private int _keepCount;
+
+    /// <summary>保持次数。</summary>
     public int KeepCount
     {
         get => _keepCount;
         set => SetContentField(ref _keepCount, value);
     }
 
+    #endregion
+
+    #region XML 命名空间
+
+    private string _xmlNamespace = string.Empty;
+
+    /// <summary>XML 命名空间。</summary>
     public string XmlNamespace
     {
         get => _xmlNamespace;
         set => SetContentField(ref _xmlNamespace, value ?? string.Empty);
     }
 
+    #endregion
+
+    #region 判定值
+
+    private string _judgeValue = string.Empty;
+
+    /// <summary>判定值。</summary>
     public string JudgeValue
     {
         get => _judgeValue;
         set => SetContentField(ref _judgeValue, value ?? string.Empty);
     }
 
+    #endregion
+
+    #region OK 文本
+
+    private string _okText = string.Empty;
+
+    /// <summary>OK 提示文本。</summary>
     public string OKText
     {
         get => _okText;
         set => SetContentField(ref _okText, value ?? string.Empty);
     }
 
+    #endregion
+
+    #region NG 文本
+
+    private string _ngText = string.Empty;
+
+    /// <summary>NG 提示文本。</summary>
     public string NGText
     {
         get => _ngText;
         set => SetContentField(ref _ngText, value ?? string.Empty);
     }
 
+    #endregion
+
+    #region 子字段集合
+
+    private ObservableCollection<DataStructureLayout> _children = new();
+
+    /// <summary>子字段集合。</summary>
     public ObservableCollection<DataStructureLayout> Children
     {
         get => _children;

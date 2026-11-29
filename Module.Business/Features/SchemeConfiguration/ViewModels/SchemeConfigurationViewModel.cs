@@ -1,4 +1,4 @@
-using ControlLibrary;
+﻿using ControlLibrary;
 using ControlLibrary.Controls.Loading;
 using Module.Business.Features.LuaScriptConfiguration.Models;
 using Module.Business.Features.SchemeConfiguration.Models;
@@ -24,7 +24,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace Module.Business.Features.SchemeConfiguration.ViewModels;
-public sealed class SchemeConfigurationViewModel : ViewModelProperties
+public sealed class SchemeConfigurationViewModel : ViewModelBase
 {
     #region 状态颜色
 
@@ -43,10 +43,10 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
 
     private SchemeConfigurationCatalog _catalog = SchemeConfigurationStore.LoadCatalog();
     private DateTime _lastCreateOrCopyCommandAt = DateTime.MinValue;
-    private bool _isBusinessStepParameterDrawerOpen;
-    private bool _isBatchBusinessStepDrawerOpen;
-    private string _batchBusinessStepSearchText = string.Empty;
-    private SchemeBusinessStepItem? _editingSchemeBusinessStep;
+
+    /// <summary>界面绑定模型，承载搜索文本、页面状态与抽屉状态等绑定属性。</summary>
+    private readonly SchemeConfigurationPresentationModel _model = new();
+
     private SchemeBusinessStepItem? _originalSchemeBusinessStep;
     private bool _isNewSchemeBusinessStep;
     private readonly ObservableCollection<BusinessProfile> _businessProfiles = BusinessConfigurationStore.Load();
@@ -216,73 +216,53 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
     public string CurrentSchemeStepName => SelectedSchemeStep?.DisplayName ?? string.Empty;
 
     /// <summary>
-    /// 是否显示方案业务参数配置抽屉。
+    /// 是否显示方案业务参数配置抽屉（转发自绑定模型），供界面动画桥接代码使用。
     /// </summary>
-    public bool IsBusinessStepParameterDrawerOpen
-    {
-        get => _isBusinessStepParameterDrawerOpen;
-        private set => SetField(ref _isBusinessStepParameterDrawerOpen, value);
-    }
+    public bool IsBusinessStepParameterDrawerOpen => _model.IsBusinessStepParameterDrawerOpen;
 
     /// <summary>
-    /// 是否显示批量业务浏览抽屉。
+    /// 是否显示批量业务浏览抽屉（转发自绑定模型），供界面动画桥接代码使用。
     /// </summary>
-    public bool IsBatchBusinessStepDrawerOpen
-    {
-        get => _isBatchBusinessStepDrawerOpen;
-        private set => SetField(ref _isBatchBusinessStepDrawerOpen, value);
-    }
+    public bool IsBatchBusinessStepDrawerOpen => _model.IsBatchBusinessStepDrawerOpen;
 
     /// <summary>
-    /// 批量业务抽屉中的名称筛选文本。
+    /// 抽屉中正在编辑的业务副本（转发自绑定模型）；保存前不会修改方案集合。
     /// </summary>
-    public string BatchBusinessStepSearchText
+    public SchemeBusinessStepItem? EditingSchemeBusinessStep => _model.EditingSchemeBusinessStep;
+
+    /// <summary>
+    /// 界面绑定模型，承载搜索文本、页面状态与抽屉状态等绑定属性。
+    /// </summary>
+    public SchemeConfigurationPresentationModel Model => _model;
+
+    /// <summary>
+    /// 搜索文本变化时刷新列表过滤，抽屉与编辑状态变化时通知界面动画桥接。
+    /// </summary>
+    private void OnModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        get => _batchBusinessStepSearchText;
-        set
+        switch (e.PropertyName)
         {
-            if (SetField(ref _batchBusinessStepSearchText, value ?? string.Empty))
-            {
+            case nameof(SchemeConfigurationPresentationModel.SearchText):
+                SchemesView.Refresh();
+                break;
+            case nameof(SchemeConfigurationPresentationModel.BatchBusinessStepSearchText):
                 BatchBusinessStepsView.Refresh();
-            }
+                break;
+            case nameof(SchemeConfigurationPresentationModel.IsBusinessStepParameterDrawerOpen):
+                OnPropertyChanged(nameof(_model.IsBusinessStepParameterDrawerOpen));
+                break;
+            case nameof(SchemeConfigurationPresentationModel.IsBatchBusinessStepDrawerOpen):
+                OnPropertyChanged(nameof(_model.IsBatchBusinessStepDrawerOpen));
+                break;
+            case nameof(SchemeConfigurationPresentationModel.EditingSchemeBusinessStep):
+                OnPropertyChanged(nameof(_model.EditingSchemeBusinessStep));
+                break;
         }
-    }
-
-    /// <summary>
-    /// 抽屉中正在编辑的业务副本；保存前不会修改方案集合。
-    /// </summary>
-    public SchemeBusinessStepItem? EditingSchemeBusinessStep
-    {
-        get => _editingSchemeBusinessStep;
-        private set => SetField(ref _editingSchemeBusinessStep, value);
     }
 
     #endregion
 
     #region 当前选择与搜索
-
-    #region 搜索文本
-
-    private string _searchText = string.Empty;
-
-
-    /// 搜索文本。
-    /// </summary>
-    public string SearchText
-    {
-        get => _searchText;
-        set
-        {
-            if (!SetField(ref _searchText, value ?? string.Empty))
-            {
-                return;
-            }
-
-            SchemesView.Refresh();
-        }
-    }
-
-    #endregion
 
     #region 当前方案
 
@@ -437,36 +417,6 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
     #endregion
 
     #region 页面展示属性
-
-    #region 页面状态文本
-
-    private string _pageStatusText = "等待编辑";
-
-    /// <summary>
-    /// 页面状态文本。
-    /// </summary>
-    public string PageStatusText
-    {
-        get => _pageStatusText;
-        private set => SetField(ref _pageStatusText, value);
-    }
-
-    #endregion
-
-    #region 页面状态颜色
-
-    private Brush _pageStatusBrush = NeutralBrush;
-
-    /// <summary>
-    /// 页面状态颜色。
-    /// </summary>
-    public Brush PageStatusBrush
-    {
-        get => _pageStatusBrush;
-        private set => SetField(ref _pageStatusBrush, value);
-    }
-
-    #endregion
 
     #region 方案业务启用列头的全选状态
     /// <summary>
@@ -643,6 +593,8 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
 
     public SchemeConfigurationViewModel()
     {
+        _model.PropertyChanged += OnModelPropertyChanged;
+
         ConditionEditor = new SchemeConditionEditorViewModel();
         ConditionEditor.ParametersSaved += ConditionEditor_ParametersSaved;
         Schemes.CollectionChanged += Schemes_CollectionChanged;
@@ -651,8 +603,8 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
         // 使用独立视图，避免抽屉筛选影响业务类型下拉框中的完整名称集合。
         BatchBusinessStepsView = new CollectionViewSource { Source = BusinessNameOptions }.View;
         BatchBusinessStepsView.Filter = item => item is string businessName &&
-            (string.IsNullOrWhiteSpace(BatchBusinessStepSearchText) ||
-             businessName.Contains(BatchBusinessStepSearchText.Trim(), StringComparison.OrdinalIgnoreCase));
+            (string.IsNullOrWhiteSpace(_model.BatchBusinessStepSearchText) ||
+             businessName.Contains(_model.BatchBusinessStepSearchText.Trim(), StringComparison.OrdinalIgnoreCase));
         InitializeCommands();
         SelectedScheme = Schemes.FirstOrDefault();
         SetPageStatus(
@@ -714,10 +666,10 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
             _ =>
             {
                 RefreshBusinessProfiles();
-                BatchBusinessStepSearchText = string.Empty;
-                IsBatchBusinessStepDrawerOpen = true;
+                _model.BatchBusinessStepSearchText = string.Empty;
+                _model.IsBatchBusinessStepDrawerOpen = true;
             });
-        CloseBatchBusinessStepDrawerCommand = new RelayCommand(_ => IsBatchBusinessStepDrawerOpen = false);
+        CloseBatchBusinessStepDrawerCommand = new RelayCommand(_ => _model.IsBatchBusinessStepDrawerOpen = false);
         RemoveBusinessStepFromSchemeCommand = new RelayCommand(
             _ => RemoveSelectedSchemeStep(),
             _ => SelectedScheme is not null && (SelectedSchemeStep is not null || SelectedScheme.Steps.Any(step => step.IsChecked)));
@@ -730,12 +682,12 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
                     SelectedSchemeStep = businessProfile;
                     _originalSchemeBusinessStep = businessProfile;
                     _isNewSchemeBusinessStep = false;
-                    EditingSchemeBusinessStep = businessProfile.Clone();
+                    _model.EditingSchemeBusinessStep = businessProfile.Clone();
                 }
 
-                if (EditingSchemeBusinessStep is not null)
+                if (_model.EditingSchemeBusinessStep is not null)
                 {
-                    IsBusinessStepParameterDrawerOpen = true;
+                    _model.IsBusinessStepParameterDrawerOpen = true;
                 }
             });
         CloseBusinessStepParameterDrawerCommand = new RelayCommand(_ => CloseBusinessStepParameterDrawer());
@@ -1023,7 +975,7 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
 
         SaveDisplayedParametersToSelectedSchemeStep();
         RefreshBusinessProfiles();
-        EditingSchemeBusinessStep = new SchemeBusinessStepItem
+        _model.EditingSchemeBusinessStep = new SchemeBusinessStepItem
         {
             DisplayName = GenerateUniqueSchemeStepName("业务"),
             IsStartupEnabled = true
@@ -1032,7 +984,7 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
         _isNewSchemeBusinessStep = true;
         BusinessStepInputParameters.Clear();
         BusinessStepReturnParameters.Clear();
-        IsBusinessStepParameterDrawerOpen = true;
+        _model.IsBusinessStepParameterDrawerOpen = true;
     }
 
     /// <summary>
@@ -1141,14 +1093,14 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
     /// </summary>
     private void SaveBusinessStepParameterDrawer()
     {
-        if (SelectedScheme is null || EditingSchemeBusinessStep is null ||
-            string.IsNullOrWhiteSpace(EditingSchemeBusinessStep.DisplayName))
+        if (SelectedScheme is null || _model.EditingSchemeBusinessStep is null ||
+            string.IsNullOrWhiteSpace(_model.EditingSchemeBusinessStep.DisplayName))
         {
             SetPageStatus("业务名称不能为空。", WarningBrush);
             return;
         }
 
-        string selectedBusinessName = EditingSchemeBusinessStep.BusinessName?.Trim() ?? string.Empty;
+        string selectedBusinessName = _model.EditingSchemeBusinessStep.BusinessName?.Trim() ?? string.Empty;
         bool isBusinessNameChanged = _isNewSchemeBusinessStep ||
             (_originalSchemeBusinessStep is not null &&
              !string.Equals(
@@ -1176,28 +1128,28 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
 
         if (_isNewSchemeBusinessStep)
         {
-            EditingSchemeBusinessStep.InputParameters = new ObservableCollection<SchemeBusinessStepParameterItem>(BusinessStepInputParameters.Select(item => item.Clone()));
-            EditingSchemeBusinessStep.ReturnParameters = new ObservableCollection<SchemeBusinessStepParameterItem>(BusinessStepReturnParameters.Select(item => item.Clone()));
-            SchemeBusinessStepItem newBusinessStep = EditingSchemeBusinessStep.Clone();
+            _model.EditingSchemeBusinessStep.InputParameters = new ObservableCollection<SchemeBusinessStepParameterItem>(BusinessStepInputParameters.Select(item => item.Clone()));
+            _model.EditingSchemeBusinessStep.ReturnParameters = new ObservableCollection<SchemeBusinessStepParameterItem>(BusinessStepReturnParameters.Select(item => item.Clone()));
+            SchemeBusinessStepItem newBusinessStep = _model.EditingSchemeBusinessStep.Clone();
             SelectedScheme.Steps.Add(newBusinessStep);
             RefreshSchemeStepNumbers();
             SelectedSchemeStep = newBusinessStep;
         }
         else if (_originalSchemeBusinessStep is not null)
         {
-            int targetNumber = EditingSchemeBusinessStep.Num;
-            _originalSchemeBusinessStep.DisplayName = EditingSchemeBusinessStep.DisplayName;
+            int targetNumber = _model.EditingSchemeBusinessStep.Num;
+            _originalSchemeBusinessStep.DisplayName = _model.EditingSchemeBusinessStep.DisplayName;
             _originalSchemeBusinessStep.BusinessName = selectedBusinessName;
-            _originalSchemeBusinessStep.IsStartupEnabled = EditingSchemeBusinessStep.IsStartupEnabled;
-            _originalSchemeBusinessStep.IsReTestEnabled = EditingSchemeBusinessStep.IsReTestEnabled;
-            _originalSchemeBusinessStep.ReTestCount = EditingSchemeBusinessStep.ReTestCount;
-            _originalSchemeBusinessStep.IsConfirmReTest = EditingSchemeBusinessStep.IsConfirmReTest;
+            _originalSchemeBusinessStep.IsStartupEnabled = _model.EditingSchemeBusinessStep.IsStartupEnabled;
+            _originalSchemeBusinessStep.IsReTestEnabled = _model.EditingSchemeBusinessStep.IsReTestEnabled;
+            _originalSchemeBusinessStep.ReTestCount = _model.EditingSchemeBusinessStep.ReTestCount;
+            _originalSchemeBusinessStep.IsConfirmReTest = _model.EditingSchemeBusinessStep.IsConfirmReTest;
             _originalSchemeBusinessStep.InputParameters = new ObservableCollection<SchemeBusinessStepParameterItem>(BusinessStepInputParameters.Select(item => item.Clone()));
             _originalSchemeBusinessStep.ReturnParameters = new ObservableCollection<SchemeBusinessStepParameterItem>(BusinessStepReturnParameters.Select(item => item.Clone()));
             MoveSchemeStepToNumber(_originalSchemeBusinessStep, targetNumber);
         }
 
-        SetPageStatus($"已保存业务：{EditingSchemeBusinessStep.DisplayName}。", SuccessBrush);
+        SetPageStatus($"已保存业务：{_model.EditingSchemeBusinessStep.DisplayName}。", SuccessBrush);
         CloseBusinessStepParameterDrawer();
     }
 
@@ -1206,8 +1158,8 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
     /// </summary>
     private void CloseBusinessStepParameterDrawer()
     {
-        IsBusinessStepParameterDrawerOpen = false;
-        EditingSchemeBusinessStep = null;
+        _model.IsBusinessStepParameterDrawerOpen = false;
+        _model.EditingSchemeBusinessStep = null;
         _originalSchemeBusinessStep = null;
         _isNewSchemeBusinessStep = false;
     }
@@ -1361,12 +1313,12 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
             return false;
         }
 
-        if (string.IsNullOrWhiteSpace(SearchText))
+        if (string.IsNullOrWhiteSpace(_model.SearchText))
         {
             return true;
         }
 
-        string keyword = SearchText.Trim();
+        string keyword = _model.SearchText.Trim();
         return Contains(scheme.SchemeName, keyword) ||
                scheme.Steps.Any(step =>
                    Contains(step.DisplayName, keyword) ||
@@ -1410,7 +1362,7 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
     /// </summary>
     private void SelectCreatedScheme(SchemeProfile scheme)
     {
-        SearchText = string.Empty;
+        _model.SearchText = string.Empty;
         SchemesView.Refresh();
         SelectedScheme = scheme;
         SchemesView.MoveCurrentTo(scheme);
@@ -1509,8 +1461,8 @@ public sealed class SchemeConfigurationViewModel : ViewModelProperties
 
     private void SetPageStatus(string text, Brush brush)
     {
-        PageStatusText = text;
-        PageStatusBrush = brush;
+        _model.PageStatusText = text;
+        _model.PageStatusBrush = brush;
     }
 
     private void RaiseCommandStatesChanged()

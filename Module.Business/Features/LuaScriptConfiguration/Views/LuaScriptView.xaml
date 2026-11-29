@@ -1,4 +1,4 @@
-<UserControl x:Class="Module.Business.Features.LuaScriptConfiguration.Views.LuaScriptView"
+﻿<UserControl x:Class="Module.Business.Features.LuaScriptConfiguration.Views.LuaScriptView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
@@ -102,8 +102,8 @@ BorderBrush="{DynamicResource TabItemBorderBrush}"
 BorderThickness="1"
 CornerRadius="999">
                                 <TextBlock FontWeight="SemiBold"
-       Foreground="{Binding PageStatusBrush}"
-       Text="{Binding PageStatusText}" />
+       Foreground="{Binding Model.PageStatusBrush}"
+       Text="{Binding Model.PageStatusText}" />
                             </Border>
                         </DockPanel>
 

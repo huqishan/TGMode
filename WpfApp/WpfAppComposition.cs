@@ -7,7 +7,6 @@ using Module.Business.Services;
 using Module.Business.Services.BusinessOperations;
 using Module.Communication.Services;
 using Module.MES.Services;
-using Module.Business.Test.Services;
 using Module.User.Features.Authentication.Services;
 using Module.User.Services;
 using Shared.Infrastructure.DependencyInjection;
@@ -59,7 +58,6 @@ internal static class WpfAppComposition
         builder.RegisterType<MESService>()
             .AsSelf()
             .SingleInstance();
-        builder.RegisterType<TestService>().SingleInstance();
         builder.RegisterType<AuthenticationService>()
             .As<IAuthenticationService>()
             .SingleInstance();
@@ -74,7 +72,7 @@ internal static class WpfAppComposition
             typeof(Module.Business.Features.SchemeConfiguration.Views.SchemeConfigurationView).Assembly,
             typeof(Module.Communication.Features.DeviceCommunicationConfig.Views.DeviceCommunicationConfigView).Assembly,
             typeof(Module.MES.Features.ApiConfig.Views.ApiConfigView).Assembly,
-            typeof(Module.Business.Test.Views.TestView).Assembly,
+            typeof(Module.StationTest.Features.Views.TestMinView).Assembly,
             typeof(Module.User.Features.AccountManagement.Views.AccountManagementView).Assembly,
             typeof(ControlLibrary.Controls.Navigation.Control.ModernNavigationBar).Assembly
         ];

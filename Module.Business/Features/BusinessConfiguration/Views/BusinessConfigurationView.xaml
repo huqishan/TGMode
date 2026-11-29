@@ -38,7 +38,7 @@
                 <searchBox:SearchBox Grid.Row="1"
                                      Margin="0,16,0,0"
                                      PlaceholderText="搜索业务配置..."
-                                     Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                     Text="{Binding Model.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
                 <UniformGrid Grid.Row="2" Columns="4" Margin="0,16,0,16">
                     <Button Content="{DynamicResource 新建}" Command="{Binding NewWorkStepCommand}"
@@ -92,8 +92,8 @@
         BorderThickness="1"
         CornerRadius="999">
                     <TextBlock FontWeight="SemiBold"
-               Foreground="{Binding PageStatusBrush}"
-               Text="{Binding PageStatusText}" />
+               Foreground="{Binding Model.PageStatusBrush}"
+               Text="{Binding Model.PageStatusText}" />
                 </Border>
                 <TextBlock Style="{StaticResource SectionTitleStyle}" Text="步骤列表" />
                 <DockPanel Grid.Row="1" Margin="0,8,0,10">

@@ -1,4 +1,4 @@
-using ControlLibrary;
+﻿using ControlLibrary;
 using Module.Communication.Configuration;
 using System.Linq;
 using System.Windows.Data;
@@ -31,10 +31,12 @@ using Shared.Abstractions.ICommunication;
 
 namespace Module.Communication.Features.DeviceCommunicationConfig.ViewModels;
 
-public sealed class DeviceCommunicationConfigViewModel : ViewModelProperties
+public sealed class DeviceCommunicationConfigViewModel : ViewModelBase
 {
 public DeviceCommunicationConfigViewModel()
     {
+        _model.PropertyChanged += OnModelPropertyChanged;
+
         InitializeSelectionOptions();
         InitializeCommands();
 
@@ -140,72 +142,66 @@ public DeviceCommunicationConfigViewModel()
     private CommuniactionType? _activeCommunicationType;
 
     /// <summary>
-    /// TCP 服务端模式下当前选中的客户端。
+    /// 界面绑定模型，承载搜索文本、报文收发文本、PLC 测试输入、抽屉状态与通信状态展示。
     /// </summary>
-    private ConnectedClientOption? _selectedServerClient;
+    private readonly DeviceCommunicationConfigPresentationModel _model = new();
 
-    /// <summary>
-    /// 顶部通信状态文案。
-    /// </summary>
-    private string _connectionStatusText = "未连接";
-
-    /// <summary>
-    /// 顶部通信状态文案对应的画刷。
-    /// </summary>
-    private Brush _connectionStatusBrush = NeutralBrush;
-
-    /// <summary>
-    /// 报文发送文本框当前内容。
-    /// </summary>
-    private string _sendText = string.Empty;
-
-    /// <summary>
-    /// 接收区和日志区的完整文本内容。
-    /// </summary>
-    private string _receiveText = string.Empty;
-
-    /// <summary>
-    /// PLC 读写测试默认地址。
-    /// </summary>
-    private string _plcAddress = "D100";
-
-    /// <summary>
-    /// PLC 读写测试默认长度。
-    /// </summary>
-    private string _plcLength = "1";
-
-    /// <summary>
-    /// PLC 写入测试默认值。
-    /// </summary>
-    private string _plcWriteValue = "0";
-
-    /// <summary>
-    /// PLC 读写测试当前选择的数据类型。
-    /// </summary>
-    private string _selectedPlcDataType = DataType.Decimal.ToString();
-
-    /// <summary>
-    /// 左侧配置列表搜索关键字。
-    /// </summary>
-    private string _searchText = string.Empty;
-    private string _availableProtocolSearchText = string.Empty;
-    private string _supportedProtocolCommandSearchText = string.Empty;
     private string _selectedCommunicationFamily = CommunicationFamily.Standard.ToString();
     private bool _isSyncingCommunicationFamily;
     private string _selectedCommunicationTypeId = DeviceCommunicationConfigRegistry.Default.DefaultTypeId;
     private bool _isSyncingCommunicationType;
-
-    /// <summary>
-    /// 协议列表抽屉是否处于打开状态。
-    /// </summary>
-    private bool _isProtocolLibraryOpen;
-
-    /// <summary>
-    /// 指令列表抽屉是否处于打开状态。
-    /// </summary>
-    private bool _isProtocolCommandLibraryOpen;
     private bool _isConnectionEstablished;
     private readonly List<BoundParseOnlyCommand> _activeParseOnlyCommands = new();
+
+    #endregion
+
+    #region 模型转发属性
+
+    /// <summary>
+    /// 界面绑定模型，承载搜索文本、报文收发文本、PLC 测试输入、抽屉状态与通信状态展示。
+    /// </summary>
+    public DeviceCommunicationConfigPresentationModel Model => _model;
+
+    /// <summary>
+    /// 协议列表抽屉是否打开（转发自绑定模型），供界面动画代码与命令可用性判断。
+    /// </summary>
+    public bool IsProtocolLibraryOpen => _model.IsProtocolLibraryOpen;
+
+    /// <summary>
+    /// 指令列表抽屉是否打开（转发自绑定模型），供界面动画代码与命令可用性判断。
+    /// </summary>
+    public bool IsProtocolCommandLibraryOpen => _model.IsProtocolCommandLibraryOpen;
+
+    #endregion
+
+    #region 模型联动方法
+
+    /// <summary>
+    /// 搜索文本变化时刷新对应列表过滤，抽屉状态变化时通知界面动画桥接与命令状态。
+    /// </summary>
+    private void OnModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(DeviceCommunicationConfigPresentationModel.SearchText):
+                ProfilesView?.Refresh();
+                break;
+            case nameof(DeviceCommunicationConfigPresentationModel.AvailableProtocolSearchText):
+                AvailableProtocolsView?.Refresh();
+                break;
+            case nameof(DeviceCommunicationConfigPresentationModel.SupportedProtocolCommandSearchText):
+                SupportedProtocolCommandsView?.Refresh();
+                break;
+            case nameof(DeviceCommunicationConfigPresentationModel.IsProtocolLibraryOpen):
+                OnPropertyChanged(nameof(IsProtocolLibraryOpen));
+                RaiseCommandStatesChanged();
+                break;
+            case nameof(DeviceCommunicationConfigPresentationModel.IsProtocolCommandLibraryOpen):
+                OnPropertyChanged(nameof(IsProtocolCommandLibraryOpen));
+                RaiseCommandStatesChanged();
+                break;
+        }
+    }
 
     #endregion
 
@@ -302,60 +298,6 @@ public DeviceCommunicationConfigViewModel()
         }
     }
 
-    /// <summary>
-    /// 当前选中的 TCP 服务端客户端。
-    /// </summary>
-    public ConnectedClientOption? SelectedServerClient
-    {
-        get => _selectedServerClient;
-        set => SetField(ref _selectedServerClient, value);
-    }
-
-    /// <summary>
-    /// 配置列表搜索关键字。
-    /// </summary>
-    public string SearchText
-    {
-        get => _searchText;
-        set
-        {
-            if (!SetField(ref _searchText, value ?? string.Empty))
-            {
-                return;
-            }
-
-            ProfilesView?.Refresh();
-        }
-    }
-
-    public string AvailableProtocolSearchText
-    {
-        get => _availableProtocolSearchText;
-        set
-        {
-            if (!SetField(ref _availableProtocolSearchText, value ?? string.Empty))
-            {
-                return;
-            }
-
-            AvailableProtocolsView?.Refresh();
-        }
-    }
-
-    public string SupportedProtocolCommandSearchText
-    {
-        get => _supportedProtocolCommandSearchText;
-        set
-        {
-            if (!SetField(ref _supportedProtocolCommandSearchText, value ?? string.Empty))
-            {
-                return;
-            }
-
-            SupportedProtocolCommandsView?.Refresh();
-        }
-    }
-
     public string SelectedCommunicationFamily
     {
         get => _selectedCommunicationFamily;
@@ -404,108 +346,6 @@ public DeviceCommunicationConfigViewModel()
 
             RefreshSelectedProfileTypeState();
         }
-    }
-
-    /// <summary>
-    /// 当前待发送报文。
-    /// </summary>
-    public string SendText
-    {
-        get => _sendText;
-        set => SetField(ref _sendText, value ?? string.Empty);
-    }
-
-    /// <summary>
-    /// 当前接收日志文本。
-    /// </summary>
-    public string ReceiveText
-    {
-        get => _receiveText;
-        private set => SetField(ref _receiveText, value ?? string.Empty);
-    }
-
-    /// <summary>
-    /// PLC 测试地址。
-    /// </summary>
-    public string PlcAddress
-    {
-        get => _plcAddress;
-        set => SetField(ref _plcAddress, value ?? string.Empty);
-    }
-
-    /// <summary>
-    /// PLC 测试长度。
-    /// </summary>
-    public string PlcLength
-    {
-        get => _plcLength;
-        set => SetField(ref _plcLength, value ?? string.Empty);
-    }
-
-    /// <summary>
-    /// PLC 写入值。
-    /// </summary>
-    public string PlcWriteValue
-    {
-        get => _plcWriteValue;
-        set => SetField(ref _plcWriteValue, value ?? string.Empty);
-    }
-
-    /// <summary>
-    /// PLC 测试数据类型。
-    /// </summary>
-    public string SelectedPlcDataType
-    {
-        get => _selectedPlcDataType;
-        set => SetField(ref _selectedPlcDataType, value ?? DataType.Decimal.ToString());
-    }
-
-    /// <summary>
-    /// 协议列表抽屉是否打开。
-    /// </summary>
-    public bool IsProtocolLibraryOpen
-    {
-        get => _isProtocolLibraryOpen;
-        private set
-        {
-            if (SetField(ref _isProtocolLibraryOpen, value))
-            {
-                RaiseCommandStatesChanged();
-            }
-        }
-    }
-
-    /// <summary>
-    /// 指令列表抽屉是否打开。
-    /// </summary>
-    public bool IsProtocolCommandLibraryOpen
-    {
-        get => _isProtocolCommandLibraryOpen;
-        private set
-        {
-            if (SetField(ref _isProtocolCommandLibraryOpen, value))
-            {
-                RaiseCommandStatesChanged();
-            }
-        }
-    }
-
-    /// <summary>
-    /// 通信状态文案。
-    /// </summary>
-    public string ConnectionStatusText
-    {
-        get => _connectionStatusText;
-        private set => SetField(ref _connectionStatusText, value);
-    }
-
-    /// <summary>
-    /// 通信状态颜色。
-    /// </summary>
-    public Brush ConnectionStatusBrush
-    {
-        get => _connectionStatusBrush;
-        private set => SetField(ref _connectionStatusBrush, value);
     }
 
     /// <summary>
@@ -1075,12 +915,12 @@ public DeviceCommunicationConfigViewModel()
     {
         CloseProtocolCommandLibrary();
         RefreshAvailableProtocols();
-        IsProtocolLibraryOpen = true;
+        _model.IsProtocolLibraryOpen = true;
     }
 
     private void CloseProtocolLibrary()
     {
-        IsProtocolLibraryOpen = false;
+        _model.IsProtocolLibraryOpen = false;
     }
 
     #endregion
@@ -1100,7 +940,7 @@ public DeviceCommunicationConfigViewModel()
         }
 
         CloseProtocolLibrary();
-        IsProtocolCommandLibraryOpen = true;
+        _model.IsProtocolCommandLibraryOpen = true;
     }
 
     /// <summary>
@@ -1108,7 +948,7 @@ public DeviceCommunicationConfigViewModel()
     /// </summary>
     private void CloseProtocolCommandLibrary()
     {
-        IsProtocolCommandLibraryOpen = false;
+        _model.IsProtocolCommandLibraryOpen = false;
     }
 
     /// <summary>
@@ -1127,7 +967,7 @@ public DeviceCommunicationConfigViewModel()
             return false;
         }
 
-        SendText = option.FillMessage;
+        _model.SendText = option.FillMessage;
         CloseProtocolCommandLibrary();
         AppendReceiveLine($"已将指令 {option.DisplayName} 填充到报文文本框。");
         return true;
@@ -1150,7 +990,7 @@ public DeviceCommunicationConfigViewModel()
 
         if (IsProtocolCommandLibraryOpen && SupportedProtocolCommands.Count == 0)
         {
-            IsProtocolCommandLibraryOpen = false;
+            _model.IsProtocolCommandLibraryOpen = false;
         }
 
         RaiseCommandStatesChanged();
@@ -1320,7 +1160,7 @@ public DeviceCommunicationConfigViewModel()
                 return;
             }
 
-            string message = SendText;
+            string message = _model.SendText;
             if (string.IsNullOrWhiteSpace(message))
             {
                 AppendReceiveLine("发送失败：报文不能为空。");
@@ -1341,13 +1181,13 @@ public DeviceCommunicationConfigViewModel()
 
             if (activeType == CommuniactionType.TCPServer)
             {
-                if (SelectedServerClient is null)
+                if (_model.SelectedServerClient is null)
                 {
                     AppendReceiveLine("发送失败：请先选择已连接的 TCP 客户端。");
                     return;
                 }
 
-                await SendToServerClientAsync(messageCommunication, message, SelectedServerClient);
+                await SendToServerClientAsync(messageCommunication, message, _model.SelectedServerClient);
                 return;
             }
             SendReceiveModel readWriteModel = new(message);
@@ -1372,7 +1212,7 @@ public DeviceCommunicationConfigViewModel()
                 return;
             }
 
-            string message = SendText;
+            string message = _model.SendText;
             if (string.IsNullOrWhiteSpace(message))
             {
                 AppendReceiveLine("群发失败：报文不能为空。");
@@ -1440,7 +1280,7 @@ public DeviceCommunicationConfigViewModel()
                 return;
             }
 
-            string value = PlcWriteValue.Trim();
+            string value = _model.PlcWriteValue.Trim();
             if (string.IsNullOrWhiteSpace(value))
             {
                 AppendReceiveLine("PLC 写入失败：写入值不能为空。");
@@ -1468,7 +1308,7 @@ public DeviceCommunicationConfigViewModel()
 
     private void ClearReceive()
     {
-        ReceiveText = string.Empty;
+        _model.ReceiveText = string.Empty;
     }
 
     private void RefreshPorts()
@@ -1884,7 +1724,7 @@ public DeviceCommunicationConfigViewModel()
     {
         RunOnUiThread(() =>
         {
-            string? selectedClientId = SelectedServerClient?.ClientId;
+            string? selectedClientId = _model.SelectedServerClient?.ClientId;
             List<ConnectedClientOption> options = clients
                 .Select(client => new ConnectedClientOption(client.ClientId, client.DisplayName, client.Address, client.Port))
                 .ToList();
@@ -1895,7 +1735,7 @@ public DeviceCommunicationConfigViewModel()
                 ConnectedServerClients.Add(option);
             }
 
-            SelectedServerClient = options.FirstOrDefault(option =>
+            _model.SelectedServerClient = options.FirstOrDefault(option =>
                                      string.Equals(option.ClientId, selectedClientId, StringComparison.OrdinalIgnoreCase))
                                  ?? options.FirstOrDefault();
 
@@ -1917,7 +1757,7 @@ public DeviceCommunicationConfigViewModel()
 
             if (matchedClient is not null)
             {
-                SelectedServerClient = matchedClient;
+                _model.SelectedServerClient = matchedClient;
             }
         });
     }
@@ -1936,7 +1776,7 @@ public DeviceCommunicationConfigViewModel()
 
     private bool TryGetPlcTestArguments(out string address, out int length, out DataType dataType)
     {
-        address = PlcAddress.Trim();
+        address = _model.PlcAddress.Trim();
         length = 0;
         dataType = DataType.Decimal;
 
@@ -1946,13 +1786,13 @@ public DeviceCommunicationConfigViewModel()
             return false;
         }
 
-        if (!int.TryParse(PlcLength.Trim(), out length) || length <= 0)
+        if (!int.TryParse(_model.PlcLength.Trim(), out length) || length <= 0)
         {
             AppendReceiveLine("PLC 测试失败：长度必须大于 0。");
             return false;
         }
 
-        if (!Enum.TryParse(SelectedPlcDataType, out dataType))
+        if (!Enum.TryParse(_model.SelectedPlcDataType, out dataType))
         {
             dataType = DataType.Decimal;
         }
@@ -2126,12 +1966,12 @@ public DeviceCommunicationConfigViewModel()
             return false;
         }
 
-        if (string.IsNullOrWhiteSpace(SearchText))
+        if (string.IsNullOrWhiteSpace(_model.SearchText))
         {
             return true;
         }
 
-        string keyword = SearchText.Trim();
+        string keyword = _model.SearchText.Trim();
         return Contains(profile.LocalName, keyword) ||
                Contains(profile.TypeDisplayName, keyword) ||
                Contains(profile.Summary, keyword) ||
@@ -2147,12 +1987,12 @@ public DeviceCommunicationConfigViewModel()
             return false;
         }
 
-        if (string.IsNullOrWhiteSpace(AvailableProtocolSearchText))
+        if (string.IsNullOrWhiteSpace(_model.AvailableProtocolSearchText))
         {
             return true;
         }
 
-        string keyword = AvailableProtocolSearchText.Trim();
+        string keyword = _model.AvailableProtocolSearchText.Trim();
         return Contains(option.Name, keyword) ||
                Contains(option.FilePath, keyword) ||
                Contains(option.Summary, keyword);
@@ -2165,12 +2005,12 @@ public DeviceCommunicationConfigViewModel()
             return false;
         }
 
-        if (string.IsNullOrWhiteSpace(SupportedProtocolCommandSearchText))
+        if (string.IsNullOrWhiteSpace(_model.SupportedProtocolCommandSearchText))
         {
             return true;
         }
 
-        string keyword = SupportedProtocolCommandSearchText.Trim();
+        string keyword = _model.SupportedProtocolCommandSearchText.Trim();
         return Contains(option.ProtocolName, keyword) ||
                Contains(option.CommandName, keyword) ||
                Contains(option.DisplayName, keyword) ||
@@ -2187,8 +2027,8 @@ public DeviceCommunicationConfigViewModel()
     {
         RunOnUiThread(() =>
         {
-            ConnectionStatusText = text;
-            ConnectionStatusBrush = brush;
+            _model.ConnectionStatusText = text;
+            _model.ConnectionStatusBrush = brush;
         });
     }
 
@@ -2197,13 +2037,13 @@ public DeviceCommunicationConfigViewModel()
         RunOnUiThread(() =>
         {
             string line = $"[{DateTime.Now:HH:mm:ss}] {message}";
-            ReceiveText = string.IsNullOrEmpty(ReceiveText)
+            _model.ReceiveText = string.IsNullOrEmpty(_model.ReceiveText)
                 ? line
-                : $"{ReceiveText}{Environment.NewLine}{line}";
+                : $"{_model.ReceiveText}{Environment.NewLine}{line}";
 
-            if (ReceiveText.Length > MaxReceiveTextLength)
+            if (_model.ReceiveText.Length > MaxReceiveTextLength)
             {
-                ReceiveText = ReceiveText[^MaxReceiveTextLength..];
+                _model.ReceiveText = _model.ReceiveText[^MaxReceiveTextLength..];
             }
         });
     }

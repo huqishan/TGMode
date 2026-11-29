@@ -1,4 +1,4 @@
-using ControlLibrary;
+﻿using ControlLibrary;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -14,7 +14,7 @@ public enum AccountPermission
     Employee
 }
 
-public sealed class AccountPermissionProfile : ViewModelProperties
+public sealed class AccountPermissionProfile : ViewModelBase
 {
     private string _id = string.Empty;
     private string _name = string.Empty;
@@ -68,7 +68,7 @@ public sealed class AccountPermissionProfile : ViewModelProperties
     }
 }
 
-public sealed class AccountPermissionOption : ViewModelProperties
+public sealed class AccountPermissionOption : ViewModelBase
 {
     public AccountPermissionOption(string id, string displayName, int level)
     {
@@ -84,7 +84,7 @@ public sealed class AccountPermissionOption : ViewModelProperties
     public int Level { get; }
 }
 
-public sealed class PermissionLevelOption : ViewModelProperties
+public sealed class PermissionLevelOption : ViewModelBase
 {
     public PermissionLevelOption(int level)
     {

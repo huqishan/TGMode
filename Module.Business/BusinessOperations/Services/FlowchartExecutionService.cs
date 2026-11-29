@@ -307,26 +307,6 @@ public class FlowchartExecutionService
         object? result = null;
         string message = $"Node {stepIndex} finished: {nodeName}.";
         bool isSuccess = true;
-
-        //if (node.Kind == FlowchartNodeKind.Decision)
-        //{
-        //    // 判断块必须包含可用的步骤实体并执行其中的条件配置，禁止在载荷缺失时按普通节点静默通过。
-        //    if (!TryReadNodeOperation(node, out WorkStepOperation? decisionOperation))
-        //    {
-        //        isSuccess = false;
-        //        message = $"Node {stepIndex} failed: decision configuration is missing or invalid.";
-        //    }
-        //    else
-        //    {
-        //        isSuccess = TryEvaluateDecisionOperation(decisionOperation, out bool decisionResult, out message);
-        //        decisionState = decisionResult ? FlowchartNodeDecisionState.Success : FlowchartNodeDecisionState.Failure;
-        //        result = decisionResult;
-        //        if (isSuccess)
-        //        {
-        //            message = $"Node {stepIndex} decision result: {(decisionResult ? "True" : "False")}.";
-        //        }
-        //    }
-        //}
         if ((node.Kind == FlowchartNodeKind.Process || node.Kind == FlowchartNodeKind.Decision) &&
                  TryReadNodeOperation(node, out WorkStepOperation? operation))
         {

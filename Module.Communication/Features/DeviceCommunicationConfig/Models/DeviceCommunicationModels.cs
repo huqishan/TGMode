@@ -1,4 +1,4 @@
-using ControlLibrary;
+﻿using ControlLibrary;
 using Module.Communication.Configuration;
 using Shared.Abstractions.Enum;
 using Shared.Models.Communication;
@@ -146,7 +146,7 @@ namespace Module.Communication.Features.DeviceCommunicationConfig.Models
     /// <summary>
     /// 设备通信配置界面模型。
     /// </summary>
-    public sealed class DeviceCommunicationProfile : ViewModelProperties
+    public sealed class DeviceCommunicationProfile : ViewModelBase
     {
         #region 字段
 
@@ -536,7 +536,7 @@ namespace Module.Communication.Features.DeviceCommunicationConfig.Models
     }
 
     #endregion
-    public sealed class DeviceSupportedProtocol : ViewModelProperties
+    public sealed class DeviceSupportedProtocol : ViewModelBase
     {
         private string _protocolName = string.Empty;
         private string _protocolFilePath = string.Empty;

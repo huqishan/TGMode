@@ -1,11 +1,11 @@
-using ControlLibrary;
+﻿using ControlLibrary;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Text.Json.Serialization;
 
 namespace Module.User.Features.AccountManagement.Models;
 
-public sealed class AccountRecord : ViewModelProperties
+public sealed class AccountRecord : ViewModelBase
 {
     private string _id = string.Empty;
     private string _account = string.Empty;
@@ -86,7 +86,7 @@ public sealed class AccountRecord : ViewModelProperties
     }
 }
 
-public sealed class AccountCatalog : ViewModelProperties
+public sealed class AccountCatalog : ViewModelBase
 {
     public ObservableCollection<AccountRecord> Accounts { get; set; } = new();
 

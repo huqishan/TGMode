@@ -1,4 +1,4 @@
-using ControlLibrary;
+﻿using ControlLibrary;
 using ControlLibrary.Models.MediatorModels.Communication;
 using Module.Communication.Features.DeviceCommunicationConfig.Models;
 using Module.Communication.Services;
@@ -16,7 +16,7 @@ namespace WpfApp.ViewModels;
 /// <summary>
 /// 首页生产总览数据与界面状态。
 /// </summary>
-public sealed class HomeViewModel : ViewModelProperties
+public sealed class HomeViewModel : ViewModelBase
 {
     #region 首页常量与状态
 
@@ -430,7 +430,7 @@ public sealed class HomeProductionBar
 /// <summary>
 /// 首页设备连接卡片展示的数据。
 /// </summary>
-public sealed class HomeDeviceStatusItem : ViewModelProperties
+public sealed class HomeDeviceStatusItem : ViewModelBase
 {
     #region 初始化
 

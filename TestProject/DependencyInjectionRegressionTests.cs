@@ -1,12 +1,8 @@
 ﻿using System;
-using System.Diagnostics;
 using Autofac;
 using ControlLibrary.Controls.MessageDialog;
-using ControlLibrary.Controls.TestDataTable.Models;
-using ControlLibrary.Models.EventsModels.Test;
-using ControlLibrary.Models.MediatorModels.Business;
 using Module.MES.Features.ApiConfig.ViewModels;
-using Module.Business.Test.ViewModels;
+using Module.StationTest.Features.ViewModels;
 using Module.User.Features.AccountManagement.Services;
 using Module.User.Features.Authentication.Services;
 using Shared.Infrastructure.DependencyInjection;
@@ -46,8 +42,8 @@ public sealed class DependencyInjectionRegressionTests
         MessageDialog messageDialog = container.Resolve<MessageDialog>();
         LoginWindowViewModel loginWindowViewModel = container.Resolve<LoginWindowViewModel>();
         ApiConfigViewModel apiConfigViewModel = container.Resolve<ApiConfigViewModel>();
+        StationPreviewViewModel stationPreviewViewModel = container.Resolve<StationPreviewViewModel>();
         using TestViewModel testViewModel = container.Resolve<TestViewModel>();
-        using TestMaxViewModel testMinViewModel = container.Resolve<TestMaxViewModel>();
 
         Assert.Multiple(() =>
         {
@@ -55,8 +51,8 @@ public sealed class DependencyInjectionRegressionTests
             Assert.That(messageDialog, Is.Not.Null);
             Assert.That(loginWindowViewModel, Is.Not.Null);
             Assert.That(apiConfigViewModel, Is.Not.Null);
+            Assert.That(stationPreviewViewModel, Is.Not.Null);
             Assert.That(testViewModel, Is.Not.Null);
-            Assert.That(testMinViewModel, Is.Not.Null);
         });
 
         loginWindow.Close();
@@ -95,94 +91,86 @@ public sealed class DependencyInjectionRegressionTests
         });
     }
 
+    /// <summary>工位预览集合中的所有卡片共享容器单例事件聚合器，并完成初始化。</summary>
     [Test]
     [Apartment(ApartmentState.STA)]
-    public void TestViewModel_StationsShareInjectedEventAggregator()
+    public void StationPreviewViewModel_StationsShareInjectedEventAggregator()
     {
         using IContainer container = BuildApplicationContainer();
         IEventAggregator eventAggregator = container.Resolve<IEventAggregator>();
-        using TestViewModel viewModel = container.Resolve<TestViewModel>();
-        TestMaxViewModel firstStation = viewModel.Stations[0];
-
-        viewModel.AddStationCommand.Execute(null);
-        TestMaxViewModel secondStation = viewModel.Stations[1];
-
-        eventAggregator
-            .GetEvent<TestExecutionStatusChangedEvent>()
-            .Publish(new TestExecutionStatusMessage(
-                firstStation.StationName,
-                "Running",
-                "BARCODE-001",
-                "Scheme-A",
-                "Product-A"));
-
-        eventAggregator
-            .GetEvent<TestExecutionStatusChangedEvent>()
-            .Publish(new TestExecutionStatusMessage(
-                secondStation.StationName,
-                "Completed",
-                "BARCODE-002",
-                "Scheme-B",
-                "Product-B",
-                isSuccess: true));
-
-        DrainDispatcher();
+        StationPreviewViewModel viewModel = container.Resolve<StationPreviewViewModel>();
 
         Assert.Multiple(() =>
         {
-            Assert.That(firstStation.TestStatus, Is.EqualTo("Running"));
-            Assert.That(firstStation.ProductBarcode, Is.EqualTo("BARCODE-001"));
-            Assert.That(secondStation.TestStatus, Is.EqualTo("Completed"));
-            Assert.That(secondStation.ProductBarcode, Is.EqualTo("BARCODE-002"));
+            Assert.That(viewModel.Stations, Has.Count.EqualTo(6));
+            Assert.That(viewModel.Stations.Select(station => station.EventAggregator), Is.All.SameAs(eventAggregator));
+            Assert.That(viewModel.Stations.Select(station => station.Model), Is.All.Not.Null);
+            Assert.That(viewModel.SummaryText, Does.Contain("共 6 个工位"));
         });
     }
 
+    /// <summary>单工位卡片的开始 / 暂停 / 停止命令按状态流转并刷新命令可用性。</summary>
     [Test]
     [Apartment(ApartmentState.STA)]
-    public void TestViewModel_StationGridColumns_UsesSingleColumnForSingleStation()
+    public void TestViewModel_StartPauseStopCommands_UpdateStatus()
     {
         using IContainer container = BuildApplicationContainer();
         using TestViewModel viewModel = container.Resolve<TestViewModel>();
 
-        Assert.That(viewModel.StationGridColumns, Is.EqualTo(1));
+        Assert.That(viewModel.StartCommand.CanExecute(null), Is.True);
 
-        viewModel.AddStationCommand.Execute(null);
+        viewModel.StartCommand.Execute(null);
+        Assert.That(viewModel.Model.Status, Is.EqualTo("RUNNING"));
+        Assert.That(viewModel.StartCommand.CanExecute(null), Is.False);
 
-        Assert.That(viewModel.StationGridColumns, Is.EqualTo(2));
+        viewModel.PauseCommand.Execute(null);
+        Assert.That(viewModel.Model.Status, Is.EqualTo("PAUSED"));
+
+        viewModel.StopCommand.Execute(null);
+        Assert.That(viewModel.Model.Status, Is.EqualTo("STOPPED"));
+        Assert.That(viewModel.StartCommand.CanExecute(null), Is.True);
     }
 
+    /// <summary>详细工位视图切换与每工位独立数据：步骤集合、日志、报警与删除当前项目。</summary>
     [Test]
     [Apartment(ApartmentState.STA)]
-    public void TestMaxViewModel_SingleStep_ExecutesSelectedWorkStep()
+    public void StationPreviewViewModel_DetailViewSwitch_WithPerStationData()
     {
         using IContainer container = BuildApplicationContainer();
-        using TestMaxViewModel viewModel = container.Resolve<TestMaxViewModel>();
-        viewModel.SelectedProfile = TestProfileOption.FromScheme(new BusinessSchemeInfo(
-            "test-scheme",
-            "测试方案",
-            [
-                new BusinessSchemeStepInfo("first-step", 1, "首个业务", "首个业务", 1),
-                new BusinessSchemeStepInfo("selected-step", 2, "测试业务", "测试业务", 1)
-            ]));
-        TestDataDisplayItem selectedStep = viewModel.BusinessSteps.Last();
-
-        viewModel.SelectedBusinessStep = selectedStep;
-        Assert.That(viewModel.SingleStepTestCommand.CanExecute(null), Is.True);
-        viewModel.SingleStepTestCommand.Execute(null);
-        Assert.That(viewModel.IsBusy, Is.True);
-        Assert.That(viewModel.SingleStepTestCommand.CanExecute(null), Is.False);
-        bool executionCompleted = WaitForDispatcherCondition(
-            () => !viewModel.IsBusy,
-            TimeSpan.FromSeconds(5));
+        StationPreviewViewModel viewModel = container.Resolve<StationPreviewViewModel>();
 
         Assert.Multiple(() =>
         {
-            Assert.That(executionCompleted, Is.True);
-            Assert.That(viewModel.CurrentBusinessStepName, Is.EqualTo(selectedStep.BusinessName));
-            Assert.That(viewModel.SelectedBusinessStep, Is.SameAs(selectedStep));
-            Assert.That(viewModel.RunningLogs.First(), Does.Contain(selectedStep.BusinessName));
-            Assert.That(viewModel.IsBusy, Is.False);
+            Assert.That(viewModel.IsCompactView, Is.True);
+            Assert.That(viewModel.IsDetailView, Is.False);
+            Assert.That(viewModel.SelectedStation, Is.SameAs(viewModel.Stations[0]));
+            Assert.That(viewModel.Stations.Select(station => station.Steps.Count), Is.All.EqualTo(16));
+            Assert.That(viewModel.Stations.Select(station => station.Logs.Count), Is.All.EqualTo(0));
+            Assert.That(viewModel.Stations.Select(station => station.Alarms.Count), Is.All.EqualTo(0));
         });
+
+        viewModel.IsDetailView = true;
+        Assert.That(viewModel.IsCompactView, Is.False);
+
+        TestViewModel running = viewModel.SelectedStation!;
+        running.StartCommand.Execute(null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(running.Model.CurrentItem, Does.StartWith("第 1 项"));
+            Assert.That(running.RemoveCurrentItemCommand.CanExecute(null), Is.True);
+            Assert.That(running.Logs, Is.Not.Empty);
+        });
+
+        running.RemoveCurrentItemCommand.Execute(null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(running.Steps, Has.Count.EqualTo(15));
+            Assert.That(running.Steps.Select(step => step.Index), Is.EqualTo(Enumerable.Range(1, 15)));
+            Assert.That(viewModel.Stations[1].Steps.Count, Is.EqualTo(16));
+        });
+
+        viewModel.IsDetailView = false;
+        Assert.That(viewModel.IsCompactView, Is.True);
     }
 
     private static IContainer BuildApplicationContainer()
@@ -213,47 +201,6 @@ public sealed class DependencyInjectionRegressionTests
         }
     }
 
-    private static void DrainDispatcher()
-    {
-        DispatcherFrame frame = new();
-        Dispatcher.CurrentDispatcher.BeginInvoke(
-            DispatcherPriority.Background,
-            new DispatcherOperationCallback(_ =>
-            {
-                frame.Continue = false;
-                return null;
-            }),
-            null);
-
-        Dispatcher.PushFrame(frame);
-    }
-
-    private static bool WaitForDispatcherCondition(Func<bool> condition, TimeSpan timeout)
-    {
-        if (condition())
-        {
-            return true;
-        }
-
-        Stopwatch stopwatch = Stopwatch.StartNew();
-        DispatcherFrame frame = new();
-        DispatcherTimer timer = new()
-        {
-            Interval = TimeSpan.FromMilliseconds(10)
-        };
-        timer.Tick += (_, _) =>
-        {
-            if (condition() || stopwatch.Elapsed >= timeout)
-            {
-                timer.Stop();
-                frame.Continue = false;
-            }
-        };
-        timer.Start();
-        Dispatcher.PushFrame(frame);
-        return condition();
-    }
-
     private static void EnsureApplicationResources()
     {
         var dictionaries = Application.Current.Resources.MergedDictionaries;
@@ -276,6 +223,7 @@ public sealed class DependencyInjectionRegressionTests
             "Resources/ButtonStyle.xaml",
             "Resources/TitleStyle.xaml",
             "Resources/BorderStyle.xaml",
+            "Resources/StationPreviewStyles.xaml",
             "Resources/LabelStyle.xaml",
             "Resources/ListBoxStyle.xaml",
             "Resources/ContextMenuStyle.xaml",

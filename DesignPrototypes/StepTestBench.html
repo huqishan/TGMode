@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>步骤测试台 · 交互原型（Design Prototype）</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel-2: #243449;
+    --border: #334155;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #3b82f6;
+    --accent-2: #2563eb;
+    --green: #22c55e;
+    --green-bg: rgba(34,197,94,.12);
+    --yellow: #eab308;
+    --yellow-bg: rgba(234,179,8,.12);
+    --red: #ef4444;
+    --red-bg: rgba(239,68,68,.12);
+    --mono: "Cascadia Code", Consolas, "Courier New", monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 13px/1.5 "Segoe UI", "Microsoft YaHei", sans-serif;
+    height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+  }
+  /* ── 顶栏 ── */
+  header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 16px; background: var(--panel);
+    border-bottom: 1px solid var(--border); flex: none;
+  }
+  header h1 { font-size: 15px; font-weight: 600; }
+  header .badge {
+    font-size: 11px; color: var(--muted);
+    border: 1px dashed var(--border); border-radius: 10px; padding: 2px 10px;
+  }
+  header .spacer { flex: 1; }
+  /* ── 三栏布局 ── */
+  main { flex: 1; display: grid; grid-template-columns: 220px 1fr 320px; gap: 10px; padding: 10px; min-height: 0; }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  }
+  .panel > h2 {
+    font-size: 12px; font-weight: 600; color: var(--muted);
+    padding: 8px 12px; border-bottom: 1px solid var(--border);
+    letter-spacing: 1px; flex: none; text-transform: uppercase;
+  }
+  .panel .body { flex: 1; overflow: auto; padding: 10px 12px; }
+  /* ── 左栏：步骤来源 ── */
+  .radio-row { display: flex; align-items: center; gap: 6px; padding: 5px 2px; cursor: pointer; border-radius: 6px; }
+  .radio-row:hover { background: var(--panel-2); }
+  .tree { margin-top: 10px; font-size: 13px; }
+  .tree .group { color: var(--muted); padding: 4px 0 2px; font-weight: 600; }
+  .tree .leaf { padding: 3px 8px 3px 20px; cursor: pointer; border-radius: 6px; }
+  .tree .leaf:hover, .tree .leaf.active { background: var(--panel-2); color: #fff; }
+  .tree .leaf.active::before { content: "▸ "; color: var(--accent); }
+  .note { margin-top: 14px; font-size: 11px; color: var(--muted); border-top: 1px dashed var(--border); padding-top: 8px; line-height: 1.6; }
+  /* ── 中栏 ── */
+  .field-label { font-size: 11px; color: var(--muted); margin: 10px 0 4px; }
+  .field-label:first-child { margin-top: 0; }
+  table.params { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.params th { text-align: left; color: var(--muted); font-weight: 500; padding: 3px 6px; border-bottom: 1px solid var(--border); }
+  table.params td { padding: 2px 4px; }
+  table.params input, table.params select, textarea, .inline-cond input {
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+    border-radius: 6px; padding: 4px 8px; width: 100%; font: 12px var(--mono);
+  }
+  table.params select { font-family: inherit; }
+  .icon-btn {
+    background: none; border: 1px solid var(--border); color: var(--muted);
+    border-radius: 6px; width: 24px; height: 24px; cursor: pointer; font-size: 13px;
+  }
+  .icon-btn:hover { color: var(--red); border-color: var(--red); }
+  textarea.editor { width: 100%; height: 190px; resize: vertical; white-space: pre; }
+  .toolbar { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+  button.primary {
+    background: var(--accent-2); color: #fff; border: none; border-radius: 8px;
+    padding: 7px 22px; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  button.primary:hover { background: var(--accent); }
+  button.primary:disabled { opacity: .45; cursor: not-allowed; }
+  button.ghost {
+    background: none; color: var(--muted); border: 1px solid var(--border);
+    border-radius: 8px; padding: 7px 14px; cursor: pointer; font-size: 13px;
+  }
+  button.ghost:hover { color: var(--text); border-color: var(--muted); }
+  .toolbar .state { margin-left: auto; font-size: 12px; color: var(--muted); }
+  .inline-cond { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+  .inline-cond .sep { flex: none; color: var(--accent); font-weight: 700; }
+  /* ── 右栏 ── */
+  .result-card { border-radius: 8px; padding: 10px 12px; border: 1px solid var(--border); background: var(--panel-2); }
+  .result-card.ok   { border-color: var(--green);  background: var(--green-bg); }
+  .result-card.fail { border-color: var(--red);    background: var(--red-bg); }
+  .result-card .title { font-weight: 700; margin-bottom: 4px; }
+  .result-card.ok .title { color: var(--green); }
+  .result-card.fail .title { color: var(--red); }
+  .result-card .msg { font-size: 12px; color: var(--muted); word-break: break-all; font-family: var(--mono); }
+  table.datas { width: 100%; border-collapse: collapse; font-size: 12px; font-family: var(--mono); }
+  table.datas th { text-align: left; color: var(--muted); font-weight: 500; padding: 3px 6px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--panel); }
+  table.datas td { padding: 4px 6px; border-bottom: 1px solid rgba(51,65,85,.5); word-break: break-all; }
+  tr.diff-new   td:first-child { color: var(--green); }
+  tr.diff-new   { background: var(--green-bg); }
+  tr.diff-cover { background: var(--yellow-bg); }
+  tr.diff-cover td:first-child { color: var(--yellow); }
+  .legend { font-size: 10px; color: var(--muted); margin-top: 6px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin: 0 4px 0 8px; vertical-align: -1px; }
+  .legend .i-new { background: var(--green-bg); border: 1px solid var(--green); }
+  .legend .i-cover { background: var(--yellow-bg); border: 1px solid var(--yellow); }
+  #log { font: 11px var(--mono); color: var(--muted); }
+  #log .t { color: #64748b; margin-right: 6px; }
+  #log .warn { color: var(--yellow); }
+  #log .err { color: var(--red); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>步骤测试台</h1>
+  <span class="badge">交互原型 · 不接入项目代码 · 执行为本地模拟</span>
+  <span class="spacer"></span>
+  <span class="badge" id="connBadge">独立上下文 · 未注册执行链</span>
+</header>
+
+<main>
+  <!-- ═══ 左栏：步骤来源 ═══ -->
+  <section class="panel">
+    <h2>① 步骤来源</h2>
+    <div class="body">
+      <label class="radio-row"><input type="radio" name="src" value="lua" checked> Lua 脚本</label>
+      <label class="radio-row"><input type="radio" name="src" value="method"> 业务方法</label>
+      <label class="radio-row"><input type="radio" name="src" value="device"> 设备通信</label>
+
+      <div class="tree" id="stepTree">
+        <div class="group">工位A · 方案：装配检测</div>
+        <div class="leaf" data-lua="1">步骤1 · 判断条码有效</div>
+        <div class="leaf" data-lua="2">步骤2 · 读取PLC工位号</div>
+        <div class="group">工位B · 方案：打标</div>
+        <div class="leaf" data-lua="3">步骤3 · 组装打印内容</div>
+      </div>
+
+      <div class="note">
+        原型说明：选中「来源类型」切换中栏；点击步骤仅预填示例脚本。<br><br>
+        执行使用独立 <b>BusinessExecutionContext</b>，不经过
+        <i>BusinessExecutionService.ExecuteAsync</i> 的编排链路，不影响工位运行中的任务。
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 中栏：执行区 ═══ -->
+  <section class="panel">
+    <h2>② 执行区</h2>
+    <div class="body">
+      <div class="field-label">输入参数（执行前解析；「返回值」类型在独立上下文中无基线，仅作占位）</div>
+      <table class="params" id="paramTable">
+        <thead><tr><th style="width:30%">名称</th><th style="width:28%">类型</th><th>值</th><th style="width:34px"></th></tr></thead>
+        <tbody id="paramBody"></tbody>
+      </table>
+      <div style="margin-top:6px"><button class="ghost" style="padding:4px 10px;font-size:12px" onclick="addParam()">＋ 添加参数</button></div>
+
+      <div id="luaSection">
+        <div class="field-label">Lua 脚本（约定：return {...} 的键值对写入返回值集合；return "A", "B" 仅拼入结果消息）</div>
+        <textarea class="editor" id="script" spellcheck="false">local name = barcode
+
+-- 返回 table：键值对进入返回值集合（演示跨步骤引用）
+return { name = name, count = 3, ok = true }</textarea>
+      </div>
+
+      <div id="methodSection" style="display:none">
+        <div class="field-label">业务方法（模拟）</div>
+        <table class="params"><tbody>
+          <tr><td style="color:var(--muted)">设备</td><td><input value="贴片机-A1" readonly></td><td style="color:var(--muted)">方法</td><td><input value="GetCurrentUserName()" readonly></td></tr>
+        </tbody></table>
+        <div class="field-label">返回值候选</div>
+        <table class="params"><tbody><tr><td><input value="UserName" readonly></td><td style="color:var(--muted)">写入返回值集合（business 方法经 SetValue 实现）</td></tr></tbody></table>
+      </div>
+
+      <div id="deviceSection" style="display:none">
+        <div class="field-label">设备通信（模拟 · 实际执行前应弹确认框）</div>
+        <table class="params"><tbody>
+          <tr><td style="color:var(--muted)">通道</td><td><input value="PLC-S7 / 工位A" readonly></td><td style="color:var(--muted)">指令</td><td><input value="DB1.DBX0.0 读" readonly></td></tr>
+        </tbody></table>
+      </div>
+
+      <div class="field-label">条件试算（可选 · 预演判断块 True/False 走向）</div>
+      <div class="inline-cond">
+        <input style="max-width:120px" id="condL" value="{{name}}">
+        <span class="sep">==</span>
+        <input style="max-width:120px" id="condR" value="ABC">
+        <button class="ghost" style="padding:4px 10px;font-size:12px" onclick="tryCondition()">试算</button>
+        <span id="condResult" style="color:var(--muted)"></span>
+      </div>
+
+      <div class="toolbar">
+        <button class="primary" id="btnRun" onclick="run()">▶ 执行</button>
+        <button class="ghost" onclick="stop()">■ 停止</button>
+        <span class="state" id="runState">就绪</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 右栏：结果区 ═══ -->
+  <section class="panel">
+    <h2>③ 结果区</h2>
+    <div class="body">
+      <div class="field-label">执行结果</div>
+      <div class="result-card" id="resultCard">
+        <div class="title">等待执行</div>
+        <div class="msg">配置参数后点击「▶ 执行」。</div>
+      </div>
+
+      <div class="field-label" style="margin-top:12px">返回值集合（context.Datas）</div>
+      <table class="datas">
+        <thead><tr><th style="width:42%">键</th><th>值</th></tr></thead>
+        <tbody id="datasBody"><tr><td colspan="2" style="color:var(--muted)">（空）</td></tr></tbody>
+      </table>
+      <div class="legend"><i class="i-new"></i>新增（将进入步骤返回值，diff 自动规范化为「集合名_键」）<i class="i-cover"></i>覆盖旧值（同名键二次执行不计为新增）</div>
+
+      <div class="field-label" style="margin-top:12px">执行日志</div>
+      <div id="log"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ─────────── 参数表格 ─────────── */
+const TYPES = ["配置值", "返回值", "业务值", "全局值"];
+function addParam(name = "", type = "配置值", value = "") {
+  const tr = document.createElement("tr");
+  tr.innerHTML = `
+    <td><input placeholder="参数名" value="${name}"></td>
+    <td><select>${TYPES.map(t => `<option ${t === type ? "selected" : ""}>${t}</option>`).join("")}</select></td>
+    <td><input placeholder="值" value="${value}"></td>
+    <td><button class="icon-btn" title="删除" onclick="this.closest('tr').remove()">✕</button></td>`;
+  document.getElementById("paramBody").appendChild(tr);
+}
+addParam("barcode", "配置值", "ABC");
+
+/* ─────────── 来源切换 / 步骤选择 ─────────── */
+const SECTIONS = { lua: "luaSection", method: "methodSection", device: "deviceSection" };
+document.querySelectorAll('input[name="src"]').forEach(r =>
+  r.addEventListener("change", () => {
+    Object.entries(SECTIONS).forEach(([k, id]) =>
+      document.getElementById(id).style.display = k === r.value ? "" : "none");
+    log(`切换步骤来源：${r.options ? "" : {lua:"Lua 脚本", method:"业务方法", device:"设备通信"}[r.value]}`);
+  }));
+document.querySelectorAll("#stepTree .leaf").forEach(el =>
+  el.addEventListener("click", () => {
+    document.querySelectorAll("#stepTree .leaf").forEach(x => x.classList.remove("active"));
+    el.classList.add("active");
+    document.getElementById("script").value =
+      `local name = barcode\n\n-- 来自「${el.textContent.trim()}」\nreturn { name = name, count = ${el.dataset.lua}, ok = true }`;
+    log(`载入步骤：${el.textContent.trim()}`);
+  }));
+
+/* ─────────── 日志 ─────────── */
+function log(msg, cls = "") {
+  const t = new Date().toTimeString().slice(0, 8);
+  document.getElementById("log").innerHTML +=
+    `<div><span class="t">${t}</span><span class="${cls}">${msg}</span></div>`;
+  const el = document.getElementById("log");
+  el.scrollTop = el.scrollHeight;
+}
+
+/* ─────────── 模拟执行器 ─────────── */
+let running = false;
+function run() {
+  if (running) return;
+  const src = document.querySelector('input[name="src"]:checked').value;
+  if (src === "device") {
+    log("设备通信步骤在原型中不执行真实报文；接入实现时应弹确认框。", "warn");
+    showResult("warn", "已拦截", "设备通信执行需要人工确认（原型演示拦截点）。");
+    return;
+  }
+  if (src === "method") {
+    const before = snapshot();
+    writeDatas("UserName", "ZhangSan");
+    showResult("ok", "执行成功", "业务方法 GetCurrentUserName() 返回 true；返回值经 SetValue 写入集合。");
+    refreshDatas(before);
+    log("执行业务方法 GetCurrentUserName() → true，返回值 UserName=ZhangSan 已写入集合。");
+    return;
+  }
+
+  /* Lua 模拟执行 */
+  const script = document.getElementById("script").value;
+  log(`执行 Lua 脚本（${script.length} 字符）…`);
+  if (/error\s*\(/.test(script)) {
+    showResult("fail", "执行失败", "script error: 脚本中包含 error(\"...\") 调用（模拟运行时异常）。");
+    log("Lua 执行异常，失败分支不写入返回值集合。", "err");
+    return;
+  }
+  const tableMatch = script.match(/return\s*\{([^}]*)\}\s*$/);
+  if (tableMatch) {
+    const before = snapshot();
+    const pairs = parseLuaTable(tableMatch[1]);
+    if (pairs === null) {
+      showResult("fail", "执行失败", "table 解析失败：原型仅支持 key = value 形式（字符串/数字/布尔）。");
+      return;
+    }
+    let covered = 0;
+    for (const [k, v] of Object.entries(pairs)) {
+      if (DATAS.has(k)) covered++;
+      writeDatas(k, v);
+    }
+    const text = Object.entries(pairs).map(([k, v]) => `${k}=${v}`).join(", ");
+    showResult("ok", "执行成功", `脚本返回 table，${Object.keys(pairs).length} 项键值对写入返回值集合` + (covered ? `（其中 ${covered} 项为覆盖旧键）。` : "。"));
+    refreshDatas(before);
+    log(`返回值写入集合：${text}${covered ? `；${covered} 项覆盖旧键（二次执行将不计为新增返回值）` : ""}`, covered ? "warn" : "");
+  } else {
+    const values = [...script.matchAll(/return\s+([^;\n]+)/g)].pop();
+    const text = values ? values[1].replace(/["{}]/g, "").trim() : "(无返回)";
+    showResult("ok", "执行成功", `普通多返回值仅拼入结果消息，不写入返回值集合：${text}`);
+    log("普通返回值不进集合（table 约定未命中）。", "warn");
+  }
+}
+function stop() {
+  log("停止请求：仅取消本次独立上下文执行，不影响工位任务。");
+  document.getElementById("runState").textContent = "已停止";
+}
+
+/* ─────────── Datas 模拟 ─────────── */
+const DATAS = new Map();
+const snapshot = () => new Map(DATAS);
+function writeDatas(k, v) { DATAS.set(k, String(v)); }
+function refreshDatas(before) {
+  const body = document.getElementById("datasBody");
+  body.innerHTML = "";
+  if (DATAS.size === 0) { body.innerHTML = `<tr><td colspan="2" style="color:var(--muted)">（空）</td></tr>`; return; }
+  for (const [k, v] of DATAS) {
+    const isNew = !before.has(k);
+    const covered = before.has(k) && before.get(k) !== v;
+    const tr = document.createElement("tr");
+    tr.className = isNew ? "diff-new" : (covered ? "diff-cover" : "");
+    tr.innerHTML = `<td>${k}</td><td>${v}</td>`;
+    body.appendChild(tr);
+  }
+  document.getElementById("runState").textContent = `完成 · 集合 ${DATAS.size} 项`;
+}
+function parseLuaTable(body) {
+  const out = {};
+  for (const part of body.split(",")) {
+    const m = part.trim().match(/^(\w+)\s*=\s*(.+)$/);
+    if (!m) return null;
+    let v = m[2].trim();
+    if (/^(true|false)$/.test(v)) v = v;
+    else if (/^-?\d+(\.\d+)?$/.test(v)) v = v;
+    else if (/^".*"$/.test(v)) v = v.slice(1, -1);
+    else return null;
+    out[m[1]] = v;
+  }
+  return out;
+}
+function showResult(kind, title, msg) {
+  const card = document.getElementById("resultCard");
+  card.className = "result-card " + (kind === "ok" ? "ok" : kind === "fail" ? "fail" : "");
+  card.innerHTML = `<div class="title">${kind === "fail" ? "✕ " : kind === "ok" ? "✓ " : "⏸ "}${title}</div><div class="msg">${msg}</div>`;
+  document.getElementById("runState").textContent = kind === "fail" ? "失败" : "完成";
+}
+
+/* ─────────── 条件试算 ─────────── */
+function tryCondition() {
+  const resolve = (v) => {
+    const m = v.match(/^\{\{(\w+)\}\}$/);
+    if (!m) return v;
+    return DATAS.has(m[1]) ? DATAS.get(m[1]) : null;
+  };
+  const l = resolve(document.getElementById("condL").value);
+  const r = resolve(document.getElementById("condR").value);
+  const el = document.getElementById("condResult");
+  if (l === null) {
+    el.textContent = `左侧键「${document.getElementById("condL").value}」在集合中不存在 → 失败分支（左连线）`;
+    el.style.color = "var(--red)";
+    log("条件试算：左侧键未命中 → False（左连线）。", "warn");
+    return;
+  }
+  const ok = l === r;
+  el.textContent = `${l} ${ok ? "==" : "!="} ${r} → ${ok ? "True（右连线）" : "False（左连线）"}`;
+  el.style.color = ok ? "var(--green)" : "var(--yellow)";
+  log(`条件试算：${l} ${ok ? "==" : "!="} ${r} → ${ok ? "True/右连线" : "False/左连线"}`);
+}
+
+/* ─────────── 初始化演示 ─────────── */
+log("原型就绪：独立上下文，未注册执行链。");
+log("试运行：先点「▶ 执行」让 name=ABC 写入集合，再把脚本 count 改掉二次执行可观察「覆盖」高亮。", "warn");
+</script>
+</body>
+</html>

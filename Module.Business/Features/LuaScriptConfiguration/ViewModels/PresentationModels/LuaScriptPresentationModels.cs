@@ -1,4 +1,5 @@
-using ControlLibrary;
+﻿using ControlLibrary;
+using System.Windows.Media;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,22 +13,14 @@ namespace Module.Business.Features.LuaScriptConfiguration
     /// Lua 脚本配置对象。
     /// 承载脚本名称与正文内容，内容变化时自动刷新修改时间与界面摘要。
     /// </summary>
-    public sealed class LuaScriptProfile : ViewModelProperties
+    public sealed class LuaScriptProfile : ViewModelBase
     {
-        #region 字段
+        #region Properties
+
+        #region 脚本名称
 
         /// <summary>脚本名称。</summary>
         private string _name = string.Empty;
-
-        /// <summary>脚本正文内容。</summary>
-        private string _scriptText = string.Empty;
-
-        /// <summary>最后修改时间，新建时默认当前时间。</summary>
-        private DateTime _lastModifiedAt = DateTime.Now;
-
-        #endregion
-
-        #region 属性
 
         /// <summary>脚本名称，变化时自动刷新修改时间。</summary>
         public string Name
@@ -41,6 +34,13 @@ namespace Module.Business.Features.LuaScriptConfiguration
                 }
             }
         }
+
+        #endregion
+
+        #region 脚本正文内容
+
+        /// <summary>脚本正文内容。</summary>
+        private string _scriptText = string.Empty;
 
         /// <summary>
         /// 脚本正文内容。
@@ -60,6 +60,13 @@ namespace Module.Business.Features.LuaScriptConfiguration
             }
         }
 
+        #endregion
+
+        #region 最后修改时间
+
+        /// <summary>最后修改时间，新建时默认当前时间。</summary>
+        private DateTime _lastModifiedAt = DateTime.Now;
+
         /// <summary>最后修改时间，变化时同步刷新摘要展示。</summary>
         public DateTime LastModifiedAt
         {
@@ -73,6 +80,10 @@ namespace Module.Business.Features.LuaScriptConfiguration
             }
         }
 
+        #endregion
+
+        #endregion
+
         /// <summary>脚本行数，空内容按 1 行计算。</summary>
         public int LineCount => string.IsNullOrEmpty(ScriptText)
             ? 1
@@ -80,8 +91,6 @@ namespace Module.Business.Features.LuaScriptConfiguration
 
         /// <summary>列表展示摘要，格式为“行数 · 修改时间”。</summary>
         public string Summary => $"{LineCount} 行 · 修改于 {LastModifiedAt:yyyy-MM-dd HH:mm}";
-
-        #endregion
 
         #region 方法
 
@@ -153,4 +162,45 @@ namespace Module.Business.Features.LuaScriptConfiguration
 
         #endregion
     }
-}
+
+/// <summary>
+/// Lua 脚本配置页绑定模型：承载页面状态提示等界面绑定属性。
+/// </summary>
+public sealed class LuaScriptPresentationModel : ViewModelBase
+{
+    #region 页面状态文本
+
+    private string _pageStatusText = "等待输入";
+
+    /// <summary>页面底部状态文本。</summary>
+    public string PageStatusText
+    {
+        get => _pageStatusText;
+        set => SetField(ref _pageStatusText, value);
+    }
+
+    #endregion
+
+    #region 页面状态提示颜色
+
+    private Brush _pageStatusBrush = StatusBrushes.Neutral;
+
+    /// <summary>页面底部状态提示颜色。</summary>
+    public Brush PageStatusBrush
+    {
+        get => _pageStatusBrush;
+        set => SetField(ref _pageStatusBrush, value);
+    }
+
+    #endregion
+
+    #region 状态颜色缓存
+
+    private static class StatusBrushes
+    {
+        public static readonly Brush Neutral =
+            new SolidColorBrush((Color)ColorConverter.ConvertFromString("#64748B"));
+    }
+
+    #endregion
+}}

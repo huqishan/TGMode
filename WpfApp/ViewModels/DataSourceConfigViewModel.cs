@@ -1,4 +1,4 @@
-using ControlLibrary;
+﻿using ControlLibrary;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -11,7 +11,7 @@ using WpfApp.Services.DataManagement;
 
 namespace WpfApp.ViewModels;
 
-public sealed class DataSourceConfigViewModel : ViewModelProperties
+public sealed class DataSourceConfigViewModel : ViewModelBase
 {
     private static readonly Brush SuccessBrush =
         new SolidColorBrush((Color)ColorConverter.ConvertFromString("#16A34A"));

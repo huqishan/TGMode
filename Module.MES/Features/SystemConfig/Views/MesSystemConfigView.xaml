@@ -57,10 +57,10 @@
                                        Text="{DynamicResource 当前摘要}" />
                             <TextBlock Margin="0,10,0,0"
                                        Foreground="{DynamicResource AppMutedTextBrush}"
-                                       Text="{Binding TimeoutSummary}" />
+                                       Text="{Binding Model.TimeoutSummary}" />
                             <TextBlock Margin="0,6,0,0"
                                        Foreground="{DynamicResource AppMutedTextBrush}"
-                                       Text="{Binding RetrySummary}" />
+                                       Text="{Binding Model.RetrySummary}" />
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -86,8 +86,8 @@
                             BorderThickness="1"
                             CornerRadius="999">
                         <TextBlock FontWeight="SemiBold"
-                                   Foreground="{Binding PageStatusBrush}"
-                                   Text="{Binding PageStatusText}" />
+                                   Foreground="{Binding Model.PageStatusBrush}"
+                                   Text="{Binding Model.PageStatusText}" />
                     </Border>
                 </DockPanel>
             </Border>
@@ -103,7 +103,7 @@
                     <StackPanel Grid.Column="0">
                         <TextBlock Style="{StaticResource FieldLabelStyle}" Text="{DynamicResource 接口超时时间（秒）}" />
                         <TextBox Style="{StaticResource InputTextBoxStyle}"
-                                 Text="{Binding TimeoutText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                 Text="{Binding Model.TimeoutText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         <TextBlock Margin="0,8,0,0"
                                    Foreground="{DynamicResource AppMutedTextBrush}"
                                    Text="{DynamicResource 用于 WebApi、WebService、TCP Client 等 MES 接口等待返回的超时时间。}"
@@ -113,7 +113,7 @@
                     <StackPanel Grid.Column="2">
                         <TextBlock Style="{StaticResource FieldLabelStyle}" Text="{DynamicResource 重传次数}" />
                         <TextBox Style="{StaticResource InputTextBoxStyle}"
-                                 Text="{Binding RetransmissionsText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                 Text="{Binding Model.RetransmissionsText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         <TextBlock Margin="0,8,0,0"
                                    Foreground="{DynamicResource AppMutedTextBrush}"
                                    Text="{DynamicResource 当接口返回超时信息时，按该次数重新发送。0 表示不重传。}"

@@ -86,7 +86,7 @@
                 <searchBox:SearchBox Grid.Row="1"
                                      Margin="0,16,0,0"
                                      PlaceholderText="{DynamicResource 搜索设备通信配置...}"
-                                     Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                     Text="{Binding Model.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
                 <UniformGrid Grid.Row="2" Columns="4" Margin="0,16,0,16">
                     <Button Content="{DynamicResource 新增}"
@@ -352,8 +352,8 @@ Drop="SupportedProtocolsDataGrid_Drop">
                                             CornerRadius="999">
                                         <TextBlock FontWeight="SemiBold"
                                                    VerticalAlignment="Center"
-                                                   Foreground="{Binding ConnectionStatusBrush}"
-                                                   Text="{Binding ConnectionStatusText}" />
+                                                   Foreground="{Binding Model.ConnectionStatusBrush}"
+                                                   Text="{Binding Model.ConnectionStatusText}" />
                                     </Border>
                                     <Button Content="{DynamicResource 测试连接}"
                                             Style="{StaticResource PrimaryActionButtonStyle}"
@@ -386,7 +386,7 @@ Drop="SupportedProtocolsDataGrid_Drop">
                                           ItemsSource="{Binding ConnectedServerClients}"
                                           ItemTemplate="{StaticResource ConnectedClientItemTemplate}"
                                           ItemContainerStyle="{StaticResource ConnectedClientComboBoxItemStyle}"
-                                          SelectedItem="{Binding SelectedServerClient, Mode=TwoWay}" />
+                                          SelectedItem="{Binding Model.SelectedServerClient, Mode=TwoWay}" />
                             </StackPanel>
 
                             <DockPanel Grid.Row="3"
@@ -415,7 +415,7 @@ Drop="SupportedProtocolsDataGrid_Drop">
                                          HorizontalAlignment="Stretch"
                                          VerticalAlignment="Stretch"
                                          VerticalScrollBarVisibility="Auto"
-                                         Text="{Binding SendText, UpdateSourceTrigger=PropertyChanged}" />
+                                         Text="{Binding Model.SendText, UpdateSourceTrigger=PropertyChanged}" />
                                 <Button Grid.Column="1"
                                         Content="{DynamicResource 发送}"
                                         Style="{StaticResource PrimaryActionButtonStyle}"
@@ -451,13 +451,13 @@ Drop="SupportedProtocolsDataGrid_Drop">
                                 <StackPanel Grid.Column="0">
                                     <TextBlock Style="{StaticResource FieldLabelStyle}" Text="{DynamicResource PLC 地址}" />
                                     <TextBox Style="{StaticResource InputTextBoxStyle}"
-                                             Text="{Binding PlcAddress, UpdateSourceTrigger=PropertyChanged}" />
+                                             Text="{Binding Model.PlcAddress, UpdateSourceTrigger=PropertyChanged}" />
                                 </StackPanel>
 
                                 <StackPanel Grid.Column="2">
                                     <TextBlock Style="{StaticResource FieldLabelStyle}" Text="{DynamicResource 长度}" />
                                     <TextBox Style="{StaticResource InputTextBoxStyle}"
-                                             Text="{Binding PlcLength, UpdateSourceTrigger=PropertyChanged}" />
+                                             Text="{Binding Model.PlcLength, UpdateSourceTrigger=PropertyChanged}" />
                                 </StackPanel>
 
                                 <StackPanel Grid.Column="4">
@@ -466,14 +466,14 @@ Drop="SupportedProtocolsDataGrid_Drop">
                                               ItemsSource="{Binding PlcDataTypeOptions}"
                                               ItemTemplate="{StaticResource SelectionOptionItemTemplate}"
                                               ItemContainerStyle="{StaticResource InputComboBoxItemStyle}"
-                                              SelectedValue="{Binding SelectedPlcDataType, Mode=TwoWay}"
+                                              SelectedValue="{Binding Model.SelectedPlcDataType, Mode=TwoWay}"
                                               SelectedValuePath="Value" />
                                 </StackPanel>
 
                                 <StackPanel Grid.Column="6">
                                     <TextBlock Style="{StaticResource FieldLabelStyle}" Text="{DynamicResource 写入值}" />
                                     <TextBox Style="{StaticResource InputTextBoxStyle}"
-                                             Text="{Binding PlcWriteValue, UpdateSourceTrigger=PropertyChanged}" />
+                                             Text="{Binding Model.PlcWriteValue, UpdateSourceTrigger=PropertyChanged}" />
                                 </StackPanel>
 
                                 <Button Grid.Column="8"
@@ -531,7 +531,7 @@ Drop="SupportedProtocolsDataGrid_Drop">
                                      BorderBrush="{DynamicResource TabItemBorderBrush}"
                                      BorderThickness="1"
                                      Foreground="{DynamicResource AppContentTextBrush}"
-                                     Text="{Binding ReceiveText, Mode=OneWay}" />
+                                     Text="{Binding Model.ReceiveText, Mode=OneWay}" />
 
                             
                         </Grid>
@@ -574,7 +574,7 @@ TextWrapping="Wrap" />
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0,0,10">
                                     <Button HorizontalAlignment="Right" Content="{DynamicResource 关闭}" Style="{StaticResource ActionButtonStyle}" Command="{Binding CloseProtocolLibraryCommand}" />
                                 </StackPanel>
-                                <searchBox:SearchBox DockPanel.Dock="Right" Width="300" Margin="16,0,0,10" PlaceholderText="{DynamicResource 搜索协议...}" Text="{Binding AvailableProtocolSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                <searchBox:SearchBox DockPanel.Dock="Right" Width="300" Margin="16,0,0,10" PlaceholderText="{DynamicResource 搜索协议...}" Text="{Binding Model.AvailableProtocolSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                             </DockPanel>
                             <Grid Grid.Row="2">
                                 <ListBox x:Name="ProtocolLibraryListBox"
@@ -635,7 +635,7 @@ TextWrapping="Wrap" />
                             Style="{StaticResource ActionButtonStyle}"
                             Command="{Binding CloseProtocolCommandLibraryCommand}" />
                                 </StackPanel>
-                                <searchBox:SearchBox Width="300" Margin="16,0,0,10" PlaceholderText="{DynamicResource 搜索指令...}" Text="{Binding SupportedProtocolCommandSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" DockPanel.Dock="Right"/>
+                                <searchBox:SearchBox Width="300" Margin="16,0,0,10" PlaceholderText="{DynamicResource 搜索指令...}" Text="{Binding Model.SupportedProtocolCommandSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" DockPanel.Dock="Right"/>
                             </DockPanel>
 
                             

@@ -1,4 +1,4 @@
-using Module.User.Features.AccountManagement.Models;
+﻿using Module.User.Features.AccountManagement.Models;
 using Module.User.Features.AccountManagement.Services;
 using Module.User.Features.Authentication.Models;
 using Module.User.Features.Authentication.Services;
@@ -15,7 +15,7 @@ using System.ComponentModel;
 
 namespace Module.User.Features.PermissionConfiguration.ViewModels;
 
-public sealed class PermissionConfigurationViewModel : ViewModelProperties
+public sealed class PermissionConfigurationViewModel : ViewModelBase
 {
 #region 构造方法
 

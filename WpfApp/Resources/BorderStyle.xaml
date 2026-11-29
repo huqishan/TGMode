@@ -14,4 +14,48 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="18" />
     </Style>
+
+    <!--  工位预览卡片：统计卡 / 当前项目容器  -->
+    <Style x:Key="StationCardStatBorderStyle" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource TabItemBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource TabItemBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Padding" Value="12,10" />
+    </Style>
+
+    <!--  工位面板卡片基础样式  -->
+    <Style x:Key="StationPanelBorderStyle" TargetType="Border">
+        <Setter Property="Padding" Value="14" />
+        <Setter Property="Background" Value="{DynamicResource TabCardBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource TabItemBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="12" />
+    </Style>
+
+    <!--  工位面板卡片：选中时高亮边框  -->
+    <Style
+        x:Key="StationPanelSelectedBorderStyle"
+        BasedOn="{StaticResource StationPanelBorderStyle}"
+        TargetType="Border">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}}" Value="True">
+                <Setter Property="BorderBrush" Value="{DynamicResource TabItemSelectedBorderBrush}" />
+                <Setter Property="BorderThickness" Value="2" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!--  Step 数据行：默认底部分隔线，FAIL 时红色描边 + 浅红底  -->
+    <Style x:Key="StationStepRowBorderStyle" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{DynamicResource TabItemBorderBrush}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Status}" Value="FAIL">
+                <Setter Property="BorderBrush" Value="{DynamicResource AppDangerBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Background" Value="{DynamicResource AppDangerSoftBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
 </ResourceDictionary>

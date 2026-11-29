@@ -1,4 +1,4 @@
-using Module.User.Features.AccountManagement.Models;
+﻿using Module.User.Features.AccountManagement.Models;
 using Module.User.Features.AccountManagement.Services;
 using Module.User.Features.Authentication.Models;
 using Module.User.Features.Authentication.Services;
@@ -13,7 +13,7 @@ using System.ComponentModel;
 
 namespace Module.User.Features.AccountManagement.ViewModels;
 
-public sealed class AccountManagementViewModel : ViewModelProperties
+public sealed class AccountManagementViewModel : ViewModelBase
 {
 #region 构造方法
 

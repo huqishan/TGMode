@@ -178,14 +178,8 @@ public class BusinessOperationCatalogTests
 
         try
         {
-            Type resolverType = typeof(BusinessOperationCatalog).Assembly.GetType(
-                "Module.Business.Services.BusinessOperations.BusinessOperationBindingResolver",
-                throwOnError: true)!;
-            MethodInfo resolveMethod = resolverType.GetMethod(
-                "ResolveCatalogDeviceId",
-                BindingFlags.Public | BindingFlags.Static)!;
-
-            string deviceId = (string)resolveMethod.Invoke(null, new object?[] { localName, null })!;
+            // 绑定键解析已并入业务能力目录：方法为 public static，直接调用验证。
+            string deviceId = BusinessOperationCatalog.ResolveCatalogDeviceId(localName, null);
 
             Assert.That(deviceId, Is.EqualTo(CommuniactionType.PLC.ToString()));
         }

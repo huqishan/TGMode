@@ -11,7 +11,7 @@ public static class NavigationCatalog
         return new List<ControlInfoDataItem>
         {
             new("首页", IconFactory.House, "WpfApp.Views.Home.HomeView, WpfApp", null, description: "概览"),
-            new("测试界面", IconFactory.FlaskConical, "Module.Business.Test.Views.TestView, Module.Business", null, description: "测试"),
+            new("工位预览", IconFactory.Cpu, "Module.StationTest.Features.Views.StationPreviewView, Module.StationTest", null, description: "精简信息"),
             new("MES", IconFactory.Boxes, null,
                 new ObservableCollection<ControlInfoDataItem>
                 {

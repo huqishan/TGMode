@@ -1,0 +1,38 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Module.StationTest</RootNamespace>
+    <AssemblyName>Module.StationTest</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Models\**" />
+    <Compile Remove="Features\ViewModels\Commands\**" />
+    <Compile Remove="Features\ViewModels\Propertys\**" />
+    <EmbeddedResource Remove="Models\**" />
+    <EmbeddedResource Remove="Features\ViewModels\Commands\**" />
+    <EmbeddedResource Remove="Features\ViewModels\Propertys\**" />
+    <None Remove="Models\**" />
+    <None Remove="Features\ViewModels\Commands\**" />
+    <None Remove="Features\ViewModels\Propertys\**" />
+    <Page Remove="Models\**" />
+    <Page Remove="Features\ViewModels\Commands\**" />
+    <Page Remove="Features\ViewModels\Propertys\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ControlLibrary\ControlLibrary.csproj" />
+    <ProjectReference Include="..\Shared\Shared.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="Features\Services\" />
+    <Folder Include="Features\ViewModels\PresentationModels\" />
+    <Folder Include="Features\Views\" />
+  </ItemGroup>
+
+</Project>

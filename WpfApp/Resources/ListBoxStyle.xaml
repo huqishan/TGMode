@@ -42,4 +42,34 @@
             </Setter.Value>
         </Setter>
     </Style>
+
+    <!--  工位面板容器项：去掉 ListBox 默认选中视觉，由面板卡片自身呈现  -->
+    <Style x:Key="StationPanelItemStyle" TargetType="ListBoxItem">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <ContentPresenter />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--  工位运行日志条目：细线分隔的纯文本行  -->
+    <Style x:Key="StationLogItemStyle" TargetType="ListBoxItem">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border
+                        Padding="2,3"
+                        BorderBrush="{DynamicResource TabItemBorderBrush}"
+                        BorderThickness="0,0,0,1">
+                        <ContentPresenter />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
 </ResourceDictionary>

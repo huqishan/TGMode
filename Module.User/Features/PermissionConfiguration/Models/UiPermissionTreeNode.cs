@@ -1,4 +1,4 @@
-using ControlLibrary;
+﻿using ControlLibrary;
 using System.Collections.ObjectModel;
 
 namespace Module.User.Features.PermissionConfiguration.Models;
@@ -8,7 +8,7 @@ namespace Module.User.Features.PermissionConfiguration.Models;
 /// <summary>
 /// 权限配置表格中的树形节点模型。
 /// </summary>
-public sealed class UiPermissionTreeNode : ViewModelProperties
+public sealed class UiPermissionTreeNode : ViewModelBase
 {
     #region 字段
 

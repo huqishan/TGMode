@@ -1,4 +1,4 @@
-using ControlLibrary;
+﻿using ControlLibrary;
 using Module.Business.Features.OperationEditing.ViewModels.PresentationModels;
 using Module.Business.Features.SchemeConfiguration.ViewModels.PresentationModels;
 using Module.Business.Features.BusinessConfiguration.ViewModels.PresentationModels;
@@ -12,15 +12,15 @@ namespace Module.Business.Features.SchemeConfiguration.ViewModels;
 /// 方案判断条件编辑器，按业务连续展示并统一编辑方案业务的输入参数和返回参数。
 /// 本编辑器只回写内存中的方案业务参数，不负责方案持久化。
 /// </summary>
-public sealed class SchemeConditionEditorViewModel : ViewModelProperties
+public sealed class SchemeConditionEditorViewModel : ViewModelBase
 {
     #region 私有字段
 
     private readonly List<SchemeConditionBusinessGroup> _allGroups = new();
     private SchemeProfile? _editingScheme;
-    private bool _isOpen;
-    private string _searchText = string.Empty;
-    private string _selectedParameterFilter = "全部参数";
+
+    /// <summary>界面绑定模型，承载抽屉开关、搜索文本与参数筛选等绑定属性。</summary>
+    private readonly SchemeConditionEditorPresentationModel _model = new();
 
     #endregion
 
@@ -28,6 +28,19 @@ public sealed class SchemeConditionEditorViewModel : ViewModelProperties
 
     public SchemeConditionEditorViewModel()
     {
+        _model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(SchemeConditionEditorPresentationModel.SearchText) or
+                nameof(SchemeConditionEditorPresentationModel.SelectedParameterFilter))
+            {
+                RefreshGroups();
+            }
+            else if (e.PropertyName == nameof(SchemeConditionEditorPresentationModel.IsOpen))
+            {
+                OnPropertyChanged(nameof(IsOpen));
+            }
+        };
+
         ParameterFilters = new ObservableCollection<string> { "全部参数", "输入参数", "返回参数" };
         JudgeOperators = new ObservableCollection<string>
         {
@@ -50,25 +63,11 @@ public sealed class SchemeConditionEditorViewModel : ViewModelProperties
 
     #region 展示状态与命令
 
-    public bool IsOpen { get => _isOpen; private set => SetField(ref _isOpen, value); }
+    /// <summary>抽屉是否打开（转发自绑定模型），供界面动画桥接代码使用。</summary>
+    public bool IsOpen => _model.IsOpen;
 
-    public string SearchText
-    {
-        get => _searchText;
-        set
-        {
-            if (SetField(ref _searchText, value ?? string.Empty)) RefreshGroups();
-        }
-    }
-
-    public string SelectedParameterFilter
-    {
-        get => _selectedParameterFilter;
-        set
-        {
-            if (SetField(ref _selectedParameterFilter, value ?? "全部参数")) RefreshGroups();
-        }
-    }
+    /// <summary>界面绑定模型，承载抽屉开关、搜索文本与参数筛选等绑定属性。</summary>
+    public SchemeConditionEditorPresentationModel Model => _model;
 
     public string Title => _editingScheme is null ? "判断条件配置" : $"判断条件配置 · {_editingScheme.SchemeName}";
 
@@ -254,16 +253,16 @@ public sealed class SchemeConditionEditorViewModel : ViewModelProperties
         _allGroups.Clear();
         _allGroups.AddRange(preparedGroups);
 
-        _searchText = string.Empty;
-        _selectedParameterFilter = "全部参数";
-        OnPropertyChanged(nameof(SearchText));
-        OnPropertyChanged(nameof(SelectedParameterFilter));
+        // 重置搜索与筛选状态，并通知界面刷新对应绑定。
+        _model.SearchText = string.Empty;
+        _model.SelectedParameterFilter = "全部参数";
+        OnPropertyChanged(nameof(Model));
         RefreshGroups();
         OnPropertyChanged(nameof(Title));
         OnPropertyChanged(nameof(BusinessStepCount));
         OnPropertyChanged(nameof(InputParameterCount));
         OnPropertyChanged(nameof(ReturnParameterCount));
-        IsOpen = true;
+        _model.IsOpen = true;
     }
 
     /// <summary>
@@ -312,7 +311,7 @@ public sealed class SchemeConditionEditorViewModel : ViewModelProperties
 
     public void Close()
     {
-        IsOpen = false;
+        _model.IsOpen = false;
         _editingScheme = null;
         OnPropertyChanged(nameof(Title));
     }
@@ -327,11 +326,11 @@ public sealed class SchemeConditionEditorViewModel : ViewModelProperties
     private void RefreshGroups()
     {
         Groups.Clear();
-        string keyword = SearchText.Trim();
+        string keyword = _model.SearchText.Trim();
         foreach (SchemeConditionBusinessGroup group in _allGroups)
         {
             List<SchemeConditionEditorItem> visibleRows = group.Items.Where(item =>
-                    (SelectedParameterFilter == "全部参数" || item.ParameterType == SelectedParameterFilter) &&
+                    (_model.SelectedParameterFilter == "全部参数" || item.ParameterType == _model.SelectedParameterFilter) &&
                     (string.IsNullOrWhiteSpace(keyword) ||
                      group.DisplayTitle.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
                      item.ParameterName.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||

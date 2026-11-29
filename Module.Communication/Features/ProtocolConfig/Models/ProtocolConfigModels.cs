@@ -1,4 +1,4 @@
-using ControlLibrary;
+﻿using ControlLibrary;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
@@ -237,7 +237,7 @@ namespace Module.Communication.Features.ProtocolConfig.Models
         }
     }
 
-    public sealed class ProtocolConfigProfile : ViewModelProperties
+    public sealed class ProtocolConfigProfile : ViewModelBase
     {
         private string _name = "协议 1";
         private ProtocolCommandConfig? _selectedCommand;
@@ -568,7 +568,7 @@ namespace Module.Communication.Features.ProtocolConfig.Models
             OnPropertyChanged(nameof(Summary));
         }
     }
-    public sealed class ProtocolCommandConfig : ViewModelProperties
+    public sealed class ProtocolCommandConfig : ViewModelBase
     {
         private static readonly Regex PlaceholderRegex =
             new Regex(@"\{\{\s*(?<name>[^{}\r\n]+?)\s*\}\}", RegexOptions.Compiled);
@@ -967,7 +967,7 @@ namespace Module.Communication.Features.ProtocolConfig.Models
         }
 
     }
-    public sealed class ProtocolPlaceholderValue : ViewModelProperties
+    public sealed class ProtocolPlaceholderValue : ViewModelBase
     {
         private string _name = string.Empty;
         private string _value = string.Empty;

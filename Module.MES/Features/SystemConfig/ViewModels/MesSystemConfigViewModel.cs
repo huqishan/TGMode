@@ -1,5 +1,6 @@
 ﻿using ControlLibrary;
 using Module.MES.Configuration;
+using Module.MES.Features.SystemConfig.ViewModels.PresentationModels;
 using Shared.Infrastructure.PackMethod;
 using Shared.Models.MES;
 using System;
@@ -9,126 +10,108 @@ using System.Windows.Media;
 
 namespace Module.MES.Features.SystemConfig.ViewModels;
 
-public sealed class MesSystemConfigViewModel : ViewModelProperties
+/// <summary>
+/// MES 系统配置页 ViewModel：持有保存 / 读取 / 恢复默认命令与配置读写流程，
+/// 界面绑定属性集中在 <see cref="MesSystemConfigPresentationModel"/>。
+/// </summary>
+public sealed class MesSystemConfigViewModel : ViewModelBase
 {
+    #region 常量
+
     private static readonly string MesSystemConfigFilePath =
         MesConfigRegistry.MesSystemConfigFilePath;
 
-    private static readonly Brush SuccessBrush =
-        new SolidColorBrush((Color)ColorConverter.ConvertFromString("#16A34A"));
+    #endregion
 
-    private static readonly Brush WarningBrush =
-        new SolidColorBrush((Color)ColorConverter.ConvertFromString("#EA580C"));
+    #region 字段
 
-    private static readonly Brush NeutralBrush =
-        new SolidColorBrush((Color)ColorConverter.ConvertFromString("#64748B"));
+    /// <summary>界面绑定模型，承载输入与页面状态。</summary>
+    private readonly MesSystemConfigPresentationModel _model;
 
-    private string _timeoutText = "10";
-    private string _retransmissionsText = "0";
-    private string _pageStatusText = "等待编辑";
-    private Brush _pageStatusBrush = NeutralBrush;
+    #endregion
 
+    #region 构造函数
+
+    /// <summary>
+    /// 构造函数，初始化命令并读取当前通讯配置。
+    /// </summary>
     public MesSystemConfigViewModel()
     {
+        _model = new MesSystemConfigPresentationModel();
         SaveCommand = new RelayCommand(_ => Save());
         ReloadCommand = new RelayCommand(_ => Load());
         ResetCommand = new RelayCommand(_ => ResetToDefault());
         Load();
     }
 
-    public string TimeoutText
-    {
-        get => _timeoutText;
-        set
-        {
-            if (SetField(ref _timeoutText, value ?? string.Empty))
-            {
-                OnPropertyChanged(nameof(TimeoutSummary));
-            }
-        }
-    }
+    #endregion
 
-    public string RetransmissionsText
-    {
-        get => _retransmissionsText;
-        set
-        {
-            if (SetField(ref _retransmissionsText, value ?? string.Empty))
-            {
-                OnPropertyChanged(nameof(RetrySummary));
-            }
-        }
-    }
+    #region 属性与命令
 
-    public string PageStatusText
-    {
-        get => _pageStatusText;
-        private set => SetField(ref _pageStatusText, value);
-    }
+    /// <summary>界面绑定模型，承载超时 / 重传输入与页面状态。</summary>
+    public MesSystemConfigPresentationModel Model => _model;
 
-    public Brush PageStatusBrush
-    {
-        get => _pageStatusBrush;
-        private set => SetField(ref _pageStatusBrush, value);
-    }
-
+    /// <summary>配置文件路径。</summary>
     public string ConfigFilePath => MesSystemConfigFilePath;
 
-    public string TimeoutSummary => int.TryParse(TimeoutText, out int seconds) && seconds > 0
-        ? $"{seconds} 秒"
-        : "请输入大于 0 的整数";
-
-    public string RetrySummary => int.TryParse(RetransmissionsText, out int count) && count >= 0
-        ? $"{count} 次"
-        : "请输入不小于 0 的整数";
-
+    /// <summary>保存配置命令。</summary>
     public ICommand SaveCommand { get; }
 
+    /// <summary>重新读取配置命令。</summary>
     public ICommand ReloadCommand { get; }
 
+    /// <summary>恢复默认值命令。</summary>
     public ICommand ResetCommand { get; }
 
+    #endregion
+
+    #region 内部方法
+
+    /// <summary>读取通讯配置并刷新输入与页面状态。</summary>
     private void Load()
     {
         MesSystemConfig config = ReadConfig();
-        TimeoutText = config.TimeOut.ToString();
-        RetransmissionsText = config.RetransmissionsNum.ToString();
+        _model.TimeoutText = config.TimeOut.ToString();
+        _model.RetransmissionsText = config.RetransmissionsNum.ToString();
         SetPageStatus(File.Exists(MesSystemConfigFilePath)
             ? "已读取通讯配置。"
-            : "未发现通讯配置，已载入默认值。", NeutralBrush);
+            : "未发现通讯配置，已载入默认值。", MesSystemConfigPresentationModel.NeutralBrush);
     }
 
+    /// <summary>校验输入并保存通讯配置。</summary>
     private void Save()
     {
         if (!TryBuildConfig(out MesSystemConfig config, out string message))
         {
-            SetPageStatus(message, WarningBrush);
+            SetPageStatus(message, MesSystemConfigPresentationModel.WarningBrush);
             return;
         }
 
         JsonHelper.SaveJson(config, MesSystemConfigFilePath);
-        SetPageStatus("通讯配置已保存。", SuccessBrush);
+        SetPageStatus("通讯配置已保存。", MesSystemConfigPresentationModel.SuccessBrush);
     }
 
+    /// <summary>恢复默认值，点击保存后生效。</summary>
     private void ResetToDefault()
     {
         MesSystemConfig defaults = new();
-        TimeoutText = defaults.TimeOut.ToString();
-        RetransmissionsText = defaults.RetransmissionsNum.ToString();
-        SetPageStatus("已恢复默认值，点击保存后生效。", NeutralBrush);
+        _model.TimeoutText = defaults.TimeOut.ToString();
+        _model.RetransmissionsText = defaults.RetransmissionsNum.ToString();
+        SetPageStatus("已恢复默认值，点击保存后生效。", MesSystemConfigPresentationModel.NeutralBrush);
     }
 
+    /// <summary>解析输入文本并构建配置对象。</summary>
     private bool TryBuildConfig(out MesSystemConfig config, out string message)
     {
         config = ReadConfig();
 
-        if (!int.TryParse(TimeoutText?.Trim(), out int timeout) || timeout <= 0)
+        if (!int.TryParse(_model.TimeoutText?.Trim(), out int timeout) || timeout <= 0)
         {
             message = "接口超时时间必须是大于 0 的整数。";
             return false;
         }
 
-        if (!int.TryParse(RetransmissionsText?.Trim(), out int retransmissions) || retransmissions < 0)
+        if (!int.TryParse(_model.RetransmissionsText?.Trim(), out int retransmissions) || retransmissions < 0)
         {
             message = "重传次数必须是不小于 0 的整数。";
             return false;
@@ -140,6 +123,7 @@ public sealed class MesSystemConfigViewModel : ViewModelProperties
         return true;
     }
 
+    /// <summary>读取磁盘上的配置文件，缺失或损坏时回退默认值。</summary>
     private static MesSystemConfig ReadConfig()
     {
         try
@@ -152,9 +136,12 @@ public sealed class MesSystemConfigViewModel : ViewModelProperties
         }
     }
 
+    /// <summary>统一刷新页面状态文本与颜色。</summary>
     private void SetPageStatus(string text, Brush brush)
     {
-        PageStatusText = text;
-        PageStatusBrush = brush;
+        _model.PageStatusText = text;
+        _model.PageStatusBrush = brush;
     }
+
+    #endregion
 }

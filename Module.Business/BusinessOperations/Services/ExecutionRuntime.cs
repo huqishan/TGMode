@@ -71,7 +71,7 @@ internal sealed class BusinessExecutionContext : IDisposable
     /// <summary>获取执行所属工位。</summary>
     public string StationName { get; }
 
-    /// <summary>获取执行主体名称。</summary>
+    /// <summary>获取执行主体名称（方案名或流程图名）。</summary>
     public string OwnerName { get; }
 
     /// <summary>获取执行开始时间。</summary>

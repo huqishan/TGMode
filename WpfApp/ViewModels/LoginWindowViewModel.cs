@@ -1,4 +1,4 @@
-using ControlLibrary;
+﻿using ControlLibrary;
 using Module.User.Mediator;
 using Module.User.Features.AccountManagement.Services;
 using Module.User.Features.Authentication.Services;
@@ -8,7 +8,7 @@ using System.Windows.Media;
 
 namespace WpfApp.ViewModels;
 
-public sealed class LoginWindowViewModel : ViewModelProperties
+public sealed class LoginWindowViewModel : ViewModelBase
 {
     private static readonly Brush SuccessBrush =
         new SolidColorBrush((Color)ColorConverter.ConvertFromString("#16A34A"));

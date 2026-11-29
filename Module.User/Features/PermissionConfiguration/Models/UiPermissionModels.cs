@@ -1,4 +1,4 @@
-using ControlLibrary;
+﻿using ControlLibrary;
 using System.Text.Json.Serialization;
 
 namespace Module.User.Features.PermissionConfiguration.Models;
@@ -9,7 +9,7 @@ public enum UiPermissionNodeKind
     Button
 }
 
-public sealed class UiPermissionNodeDefinition : ViewModelProperties
+public sealed class UiPermissionNodeDefinition : ViewModelBase
 {
     public string Key { get; init; } = string.Empty;
 
@@ -37,7 +37,7 @@ public sealed class UiPermissionNodeDefinition : ViewModelProperties
     };
 }
 
-public sealed class UiPermissionCatalog : ViewModelProperties
+public sealed class UiPermissionCatalog : ViewModelBase
 {
     public List<UiPermissionRoleConfig> Roles { get; set; } = new();
 
@@ -45,21 +45,21 @@ public sealed class UiPermissionCatalog : ViewModelProperties
     public List<UiPermissionLevelConfig>? Levels { get; set; }
 }
 
-public sealed class UiPermissionRoleConfig : ViewModelProperties
+public sealed class UiPermissionRoleConfig : ViewModelBase
 {
     public string RoleId { get; set; } = string.Empty;
 
     public List<UiPermissionElementSetting> Items { get; set; } = new();
 }
 
-public sealed class UiPermissionLevelConfig : ViewModelProperties
+public sealed class UiPermissionLevelConfig : ViewModelBase
 {
     public int Level { get; set; }
 
     public List<UiPermissionElementSetting> Items { get; set; } = new();
 }
 
-public sealed class UiPermissionElementSetting : ViewModelProperties
+public sealed class UiPermissionElementSetting : ViewModelBase
 {
     public string Key { get; set; } = string.Empty;
 

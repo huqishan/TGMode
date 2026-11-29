@@ -1,4 +1,4 @@
-using ControlLibrary;
+﻿using ControlLibrary;
 using System.Linq;
 using System.Windows.Data;
 using Module.Communication.Features.ProtocolConfig.Models;
@@ -14,11 +14,38 @@ using System.Windows.Threading;
 
 namespace Module.Communication.Features.ProtocolConfig.ViewModels;
 
-public sealed class ProtocolConfigViewModel : ViewModelProperties
+/// <summary>
+/// 协议配置页 ViewModel：持有协议配置集合、当前选中项、全部命令与预览 / 存取流程，
+/// 界面绑定属性集中在 <see cref="ProtocolConfigPresentationModel"/>。
+/// </summary>
+public sealed class ProtocolConfigViewModel : ViewModelBase
 {
+    #region 常量与静态路径
+
+    private static readonly string ProtocolConfigDirectory =
+        System.IO.Path.Combine(AppContext.BaseDirectory, "Config", "Protocol");
+
+    private static readonly TimeSpan PreviewUpdateDebounceInterval = TimeSpan.FromMilliseconds(300);
+
+    #endregion
+
+    #region 私有状态字段
+
+    private readonly ProtocolStore _protocolStore = new(ProtocolConfigDirectory);
+    private readonly DispatcherTimer _previewUpdateDebounceTimer;
+
+    /// <summary>界面绑定模型，承载搜索、抽屉状态、页面状态与预览文本。</summary>
+    private readonly ProtocolConfigPresentationModel _model;
+
+    #endregion
+
     #region 构造方法
+
     public ProtocolConfigViewModel()
     {
+        _model = new ProtocolConfigPresentationModel();
+        _model.PropertyChanged += OnModelPropertyChanged;
+
         _previewUpdateDebounceTimer = new System.Windows.Threading.DispatcherTimer
         {
             Interval = PreviewUpdateDebounceInterval
@@ -32,15 +59,15 @@ public sealed class ProtocolConfigViewModel : ViewModelProperties
         InitializeOptionCollections();
         InitializeCommands();
 
-        int loadedProfileCount = _protocolStore.Load(AddProfile, message => SetPageStatus(message, WarningBrush));
+        int loadedProfileCount = _protocolStore.Load(AddProfile, message => SetPageStatus(message, ProtocolConfigPresentationModel.WarningBrush));
         if (loadedProfileCount == 0)
         {
             SeedProfiles();
-            SetPageStatus("未发现本地协议配置，已创建默认示例。", NeutralBrush);
+            SetPageStatus("未发现本地协议配置，已创建默认示例。", ProtocolConfigPresentationModel.NeutralBrush);
         }
         else
         {
-            SetPageStatus($"已从 {_protocolStore.ConfigDirectory} 读取 {loadedProfileCount} 个协议配置。", SuccessBrush);
+            SetPageStatus($"已从 {_protocolStore.ConfigDirectory} 读取 {loadedProfileCount} 个协议配置。", ProtocolConfigPresentationModel.SuccessBrush);
         }
 
         ProfilesView = CollectionViewSource.GetDefaultView(Profiles);
@@ -50,68 +77,59 @@ public sealed class ProtocolConfigViewModel : ViewModelProperties
 
     #endregion
 
-    #region 状态颜色与路径字段
-    private static readonly string ProtocolConfigDirectory =
-        System.IO.Path.Combine(AppContext.BaseDirectory, "Config", "Protocol");
-
-    private static readonly Brush SuccessBrush =
-        new SolidColorBrush((Color)ColorConverter.ConvertFromString("#16A34A"));
-
-    private static readonly Brush WarningBrush =
-        new SolidColorBrush((Color)ColorConverter.ConvertFromString("#EA580C"));
-
-    private static readonly Brush NeutralBrush =
-        new SolidColorBrush((Color)ColorConverter.ConvertFromString("#64748B"));
-    private static readonly TimeSpan PreviewUpdateDebounceInterval = TimeSpan.FromMilliseconds(300);
-
-    #endregion
-
-    #region 私有状态字段
-    private readonly ProtocolStore _protocolStore = new(ProtocolConfigDirectory);
-    private readonly DispatcherTimer _previewUpdateDebounceTimer;
-
-    #endregion
-
     #region 集合属性
+
     #region 协议配置集合
+
     /// <summary>
     /// 协议配置集合。
     /// </summary>
     public ObservableCollection<ProtocolConfigProfile> Profiles { get; } = new();
+
     #endregion
 
     #region 协议配置视图
+
     /// <summary>
     /// 协议配置列表视图。
     /// </summary>
     public ICollectionView ProfilesView { get; private set; } = null!;
+
     #endregion
 
     #region 载荷格式选项
+
     /// <summary>
     /// 载荷格式下拉选项。
     /// </summary>
     public ObservableCollection<ProtocolOption<ProtocolPayloadFormat>> PayloadFormats { get; } = new();
+
     #endregion
 
     #region 执行模式选项
+
     /// <summary>
     /// 执行模式下拉选项。
     /// </summary>
     public ObservableCollection<ProtocolOption<ProtocolExecutionMode>> ExecutionModes { get; } = new();
+
     #endregion
 
     #region CRC 校验选项
+
     /// <summary>
     /// CRC 校验下拉选项。
     /// </summary>
     public ObservableCollection<ProtocolOption<ProtocolCrcMode>> CrcModes { get; } = new();
+
     #endregion
 
     #endregion
 
     #region 当前编辑属性
+
     #region 当前协议配置
+
     private ProtocolConfigProfile? _selectedProfile;
 
     /// <summary>
@@ -147,184 +165,22 @@ public sealed class ProtocolConfigViewModel : ViewModelProperties
             RaiseCommandStatesChanged();
         }
     }
+
     #endregion
 
-    #region 搜索文本
-    private string _searchText = string.Empty;
+    #endregion
+
+    #region 模型转发属性
 
     /// <summary>
-    /// 搜索文本。
+    /// 指令抽屉打开状态（转发自绑定模型），供界面动画代码与命令可用性判断。
     /// </summary>
-    public string SearchText
-    {
-        get => _searchText;
-        set
-        {
-            if (!SetField(ref _searchText, value ?? string.Empty))
-            {
-                return;
-            }
-
-            ProfilesView?.Refresh();
-        }
-    }
-    #endregion
-
-    #region 指令抽屉打开状态
-    private bool _isCommandDrawerOpen;
-
-    /// <summary>
-    /// 指令抽屉打开状态。
-    /// </summary>
-    public bool IsCommandDrawerOpen
-    {
-        get => _isCommandDrawerOpen;
-        private set
-        {
-            if (SetField(ref _isCommandDrawerOpen, value))
-            {
-                RaiseCommandStatesChanged();
-            }
-        }
-    }
-    #endregion
-
-    #endregion
-
-    #region 页面状态属性
-    #region 页面状态文本
-    private string _pageStatusText = "等待初始化";
-
-    /// <summary>
-    /// 页面状态文本。
-    /// </summary>
-    public string PageStatusText
-    {
-        get => _pageStatusText;
-        private set => SetField(ref _pageStatusText, value);
-    }
-    #endregion
-
-    #region 页面状态颜色
-    private Brush _pageStatusBrush = NeutralBrush;
-
-    /// <summary>
-    /// 页面状态颜色。
-    /// </summary>
-    public Brush PageStatusBrush
-    {
-        get => _pageStatusBrush;
-        private set => SetField(ref _pageStatusBrush, value);
-    }
-    #endregion
-
-    #region 发送预览状态文本
-    private string _requestPreviewStatusText = "等待输入";
-
-    /// <summary>
-    /// 发送预览状态文本。
-    /// </summary>
-    public string RequestPreviewStatusText
-    {
-        get => _requestPreviewStatusText;
-        private set => SetField(ref _requestPreviewStatusText, value);
-    }
-    #endregion
-
-    #region 发送预览状态颜色
-    private Brush _requestPreviewStatusBrush = NeutralBrush;
-
-    /// <summary>
-    /// 发送预览状态颜色。
-    /// </summary>
-    public Brush RequestPreviewStatusBrush
-    {
-        get => _requestPreviewStatusBrush;
-        private set => SetField(ref _requestPreviewStatusBrush, value);
-    }
-    #endregion
-
-    #region 返回预览状态文本
-    private string _responsePreviewStatusText = "等待输入";
-
-    /// <summary>
-    /// 返回预览状态文本。
-    /// </summary>
-    public string ResponsePreviewStatusText
-    {
-        get => _responsePreviewStatusText;
-        private set => SetField(ref _responsePreviewStatusText, value);
-    }
-    #endregion
-
-    #region 返回预览状态颜色
-    private Brush _responsePreviewStatusBrush = NeutralBrush;
-
-    /// <summary>
-    /// 返回预览状态颜色。
-    /// </summary>
-    public Brush ResponsePreviewStatusBrush
-    {
-        get => _responsePreviewStatusBrush;
-        private set => SetField(ref _responsePreviewStatusBrush, value);
-    }
-    #endregion
-
-    #region 发送预览文本
-    private string _requestPreviewText = "请先选择或创建一个协议配置。";
-
-    /// <summary>
-    /// 发送预览文本。
-    /// </summary>
-    public string RequestPreviewText
-    {
-        get => _requestPreviewText;
-        private set => SetField(ref _requestPreviewText, value);
-    }
-    #endregion
-
-    #region 返回预览文本
-    private string _responsePreviewText = "请填写示例返回数据后查看解析预览。";
-
-    /// <summary>
-    /// 返回预览文本。
-    /// </summary>
-    public string ResponsePreviewText
-    {
-        get => _responsePreviewText;
-        private set => SetField(ref _responsePreviewText, value);
-    }
-    #endregion
-
-    #region 生成指令文本
-    private string _generatedCommandText = string.Empty;
-
-    /// <summary>
-    /// 生成指令文本。
-    /// </summary>
-    public string GeneratedCommandText
-    {
-        get => _generatedCommandText;
-        private set => SetField(ref _generatedCommandText, value);
-    }
-    #endregion
-
-    #region 解析结果文本
-    private string _parsedResultText = string.Empty;
-
-    /// <summary>
-    /// 解析结果文本。
-    /// </summary>
-    public string ParsedResultText
-    {
-        get => _parsedResultText;
-        private set => SetField(ref _parsedResultText, value);
-    }
-    #endregion
+    public bool IsCommandDrawerOpen => _model.IsCommandDrawerOpen;
 
     #endregion
 
     #region 命令属性
+
     public ICommand NewProfileCommand { get; private set; } = null!;
 
     public ICommand DuplicateProfileCommand { get; private set; } = null!;
@@ -347,7 +203,29 @@ public sealed class ProtocolConfigViewModel : ViewModelProperties
 
     #endregion
 
+    #region 模型联动方法
+
+    /// <summary>
+    /// 搜索文本变化时刷新协议列表过滤，抽屉状态变化时通知界面动画桥接。
+    /// </summary>
+    private void OnModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ProtocolConfigPresentationModel.SearchText))
+        {
+            ProfilesView?.Refresh();
+        }
+
+        if (e.PropertyName == nameof(ProtocolConfigPresentationModel.IsCommandDrawerOpen))
+        {
+            OnPropertyChanged(nameof(IsCommandDrawerOpen));
+            RaiseCommandStatesChanged();
+        }
+    }
+
+    #endregion
+
     #region 属性联动方法
+
     private void SelectedProfile_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(ProtocolConfigProfile.Name) or nameof(ProtocolConfigProfile.Summary))
@@ -399,6 +277,7 @@ public sealed class ProtocolConfigViewModel : ViewModelProperties
     #endregion
 
     #region 初始化与生命周期方法
+
     /// <summary>
     /// 初始化协议页面的下拉选项。
     /// </summary>
@@ -432,7 +311,7 @@ public sealed class ProtocolConfigViewModel : ViewModelProperties
         DeleteCommandCommand = new RelayCommand(_ => DeleteCommand(), _ => SelectedProfile?.SelectedCommand is not null);
         GenerateCommandCommand = new RelayCommand(_ => GenerateCommand(), _ => SelectedProfile?.SelectedCommand is not null);
         ParseResultCommand = new RelayCommand(_ => ParseResult(), _ => SelectedProfile?.SelectedCommand is not null);
-        CloseCommandDrawerCommand = new RelayCommand(_ => CloseCommandDrawer(), _ => IsCommandDrawerOpen);
+        CloseCommandDrawerCommand = new RelayCommand(_ => CloseCommandDrawer(), _ => _model.IsCommandDrawerOpen);
     }
 
     /// <summary>
@@ -471,7 +350,7 @@ public sealed class ProtocolConfigViewModel : ViewModelProperties
             return;
         }
 
-        IsCommandDrawerOpen = true;
+        _model.IsCommandDrawerOpen = true;
     }
 
     /// <summary>
@@ -479,12 +358,13 @@ public sealed class ProtocolConfigViewModel : ViewModelProperties
     /// </summary>
     public void CloseCommandDrawer()
     {
-        IsCommandDrawerOpen = false;
+        _model.IsCommandDrawerOpen = false;
     }
 
     #endregion
 
     #region 配置命令方法
+
     /// <summary>
     /// 新建一个通用协议模板配置。
     /// </summary>
@@ -493,7 +373,7 @@ public sealed class ProtocolConfigViewModel : ViewModelProperties
         ProtocolConfigProfile profile = CreateGenericProfile(GenerateUniqueName("协议"));
         AddProfile(profile);
         SelectedProfile = profile;
-        SetPageStatus($"已新建协议配置：{profile.Name}。", SuccessBrush);
+        SetPageStatus($"已新建协议配置：{profile.Name}。", ProtocolConfigPresentationModel.SuccessBrush);
     }
 
     /// <summary>
@@ -509,7 +389,7 @@ public sealed class ProtocolConfigViewModel : ViewModelProperties
         ProtocolConfigProfile profile = SelectedProfile.Clone(GenerateCopyName(SelectedProfile.Name));
         AddProfile(profile);
         SelectedProfile = profile;
-        SetPageStatus($"已复制协议配置：{profile.Name}。", SuccessBrush);
+        SetPageStatus($"已复制协议配置：{profile.Name}。", ProtocolConfigPresentationModel.SuccessBrush);
     }
 
     /// <summary>
@@ -534,7 +414,7 @@ public sealed class ProtocolConfigViewModel : ViewModelProperties
         }
 
         SelectedProfile = Profiles[Math.Clamp(currentIndex, 0, Profiles.Count - 1)];
-        SetPageStatus($"已删除协议配置：{deletedProfile.Name}。", NeutralBrush);
+        SetPageStatus($"已删除协议配置：{deletedProfile.Name}。", ProtocolConfigPresentationModel.NeutralBrush);
     }
 
     /// <summary>
@@ -555,7 +435,7 @@ public sealed class ProtocolConfigViewModel : ViewModelProperties
         SelectedProfile.SelectedCommand = command;
         ClearGeneratedOutputs();
         OpenCommandDrawer();
-        SetPageStatus($"已新建指令：{command.Name}。", SuccessBrush);
+        SetPageStatus($"已新建指令：{command.Name}。", ProtocolConfigPresentationModel.SuccessBrush);
     }
 
     /// <summary>
@@ -575,7 +455,7 @@ public sealed class ProtocolConfigViewModel : ViewModelProperties
         profile.SelectedCommand = command;
         ClearGeneratedOutputs();
         OpenCommandDrawer();
-        SetPageStatus($"已复制指令：{command.Name}。", SuccessBrush);
+        SetPageStatus($"已复制指令：{command.Name}。", ProtocolConfigPresentationModel.SuccessBrush);
     }
 
     /// <summary>
@@ -601,7 +481,7 @@ public sealed class ProtocolConfigViewModel : ViewModelProperties
             profile.AddCommand(command);
         }
 
-        SetPageStatus($"已删除指令：{selectedCommand.Name}。", NeutralBrush);
+        SetPageStatus($"已删除指令：{selectedCommand.Name}。", ProtocolConfigPresentationModel.NeutralBrush);
     }
 
     /// <summary>
@@ -612,21 +492,21 @@ public sealed class ProtocolConfigViewModel : ViewModelProperties
         ProtocolCommandConfig? selectedCommand = SelectedProfile?.SelectedCommand;
         if (selectedCommand is null)
         {
-            GeneratedCommandText = string.Empty;
-            SetPageStatus("请先选择设备指令后再生成实际指令。", WarningBrush);
+            _model.GeneratedCommandText = string.Empty;
+            SetPageStatus("请先选择设备指令后再生成实际指令。", ProtocolConfigPresentationModel.WarningBrush);
             return;
         }
 
         if (ProtocolPreviewEngine.TryBuildRequestPreview(selectedCommand, out ProtocolRequestPreviewResult? previewResult, out string message) &&
             previewResult is not null)
         {
-            GeneratedCommandText = BuildGeneratedCommandText(selectedCommand, previewResult);
-            SetPageStatus(message, SuccessBrush);
+            _model.GeneratedCommandText = BuildGeneratedCommandText(selectedCommand, previewResult);
+            SetPageStatus(message, ProtocolConfigPresentationModel.SuccessBrush);
             return;
         }
 
-        GeneratedCommandText = string.Empty;
-        SetPageStatus(message, WarningBrush);
+        _model.GeneratedCommandText = string.Empty;
+        SetPageStatus(message, ProtocolConfigPresentationModel.WarningBrush);
     }
 
     /// <summary>
@@ -637,28 +517,28 @@ public sealed class ProtocolConfigViewModel : ViewModelProperties
         ProtocolCommandConfig? selectedCommand = SelectedProfile?.SelectedCommand;
         if (selectedCommand is null)
         {
-            ParsedResultText = string.Empty;
-            SetPageStatus("请先选择设备指令后再解析返回数据。", WarningBrush);
+            _model.ParsedResultText = string.Empty;
+            SetPageStatus("请先选择设备指令后再解析返回数据。", ProtocolConfigPresentationModel.WarningBrush);
             return;
         }
 
         if (!selectedCommand.WaitForResponse && !selectedCommand.IsParseOnly)
         {
-            ParsedResultText = string.Empty;
-            SetPageStatus("当前指令未启用等待数据返回。", WarningBrush);
+            _model.ParsedResultText = string.Empty;
+            SetPageStatus("当前指令未启用等待数据返回。", ProtocolConfigPresentationModel.WarningBrush);
             return;
         }
 
         if (ProtocolPreviewEngine.TryBuildResponsePreview(selectedCommand, out ProtocolResponsePreviewResult? previewResult, out string message) &&
             previewResult is not null)
         {
-            ParsedResultText = previewResult.ParsedJson;
-            SetPageStatus(message, SuccessBrush);
+            _model.ParsedResultText = previewResult.ParsedJson;
+            SetPageStatus(message, ProtocolConfigPresentationModel.SuccessBrush);
             return;
         }
 
-        ParsedResultText = string.Empty;
-        SetPageStatus(message, WarningBrush);
+        _model.ParsedResultText = string.Empty;
+        SetPageStatus(message, ProtocolConfigPresentationModel.WarningBrush);
     }
 
     /// <summary>
@@ -669,21 +549,22 @@ public sealed class ProtocolConfigViewModel : ViewModelProperties
         try
         {
             int savedCount = _protocolStore.Save(Profiles);
-            SetPageStatus($"已保存 {savedCount} 个协议配置到 {_protocolStore.ConfigDirectory}。", SuccessBrush);
+            SetPageStatus($"已保存 {savedCount} 个协议配置到 {_protocolStore.ConfigDirectory}。", ProtocolConfigPresentationModel.SuccessBrush);
         }
         catch (Exception ex)
         {
-            SetPageStatus($"保存协议配置失败：{ex.Message}", WarningBrush);
+            SetPageStatus($"保存协议配置失败：{ex.Message}", ProtocolConfigPresentationModel.WarningBrush);
         }
     }
 
     #endregion
 
     #region 预览与状态辅助方法
+
     private void ClearGeneratedOutputs()
     {
-        GeneratedCommandText = string.Empty;
-        ParsedResultText = string.Empty;
+        _model.GeneratedCommandText = string.Empty;
+        _model.ParsedResultText = string.Empty;
     }
 
     private static string BuildGeneratedCommandText(ProtocolCommandConfig command, ProtocolRequestPreviewResult previewResult)
@@ -701,39 +582,39 @@ public sealed class ProtocolConfigViewModel : ViewModelProperties
         ProtocolConfigProfile? profile = SelectedProfile;
         if (profile is null)
         {
-            RequestPreviewText = "请先选择或创建一个协议配置。";
-            ResponsePreviewText = "请先选择或创建一个协议配置。";
-            SetRequestPreviewStatus("未选择配置", NeutralBrush);
-            SetResponsePreviewStatus("未选择配置", NeutralBrush);
+            _model.RequestPreviewText = "请先选择或创建一个协议配置。";
+            _model.ResponsePreviewText = "请先选择或创建一个协议配置。";
+            SetRequestPreviewStatus("未选择配置", ProtocolConfigPresentationModel.NeutralBrush);
+            SetResponsePreviewStatus("未选择配置", ProtocolConfigPresentationModel.NeutralBrush);
             return;
         }
 
         if (ProtocolPreviewEngine.TryBuildRequestPreview(profile, out ProtocolRequestPreviewResult? requestResult, out string requestMessage) &&
             requestResult is not null)
         {
-            RequestPreviewText = BuildRequestPreviewText(requestResult);
-            SetRequestPreviewStatus(requestMessage, SuccessBrush);
+            _model.RequestPreviewText = BuildRequestPreviewText(requestResult);
+            SetRequestPreviewStatus(requestMessage, ProtocolConfigPresentationModel.SuccessBrush);
         }
         else
         {
-            RequestPreviewText = $"当前配置无法生成发送帧预览。{Environment.NewLine}{Environment.NewLine}{requestMessage}";
-            SetRequestPreviewStatus(requestMessage, WarningBrush);
+            _model.RequestPreviewText = $"当前配置无法生成发送帧预览。{Environment.NewLine}{Environment.NewLine}{requestMessage}";
+            SetRequestPreviewStatus(requestMessage, ProtocolConfigPresentationModel.WarningBrush);
         }
 
         if (ProtocolPreviewEngine.TryBuildResponsePreview(profile, out ProtocolResponsePreviewResult? responseResult, out string responseMessage) &&
             responseResult is not null)
         {
-            ResponsePreviewText = BuildResponsePreviewText(responseResult);
+            _model.ResponsePreviewText = BuildResponsePreviewText(responseResult);
             Brush responseBrush = string.IsNullOrWhiteSpace(profile.SampleResponseText) ||
                                  string.IsNullOrWhiteSpace(profile.ParseRulesText)
-                ? NeutralBrush
-                : SuccessBrush;
+                ? ProtocolConfigPresentationModel.NeutralBrush
+                : ProtocolConfigPresentationModel.SuccessBrush;
             SetResponsePreviewStatus(responseMessage, responseBrush);
         }
         else
         {
-            ResponsePreviewText = $"当前配置无法生成返回解析预览。{Environment.NewLine}{Environment.NewLine}{responseMessage}";
-            SetResponsePreviewStatus(responseMessage, WarningBrush);
+            _model.ResponsePreviewText = $"当前配置无法生成返回解析预览。{Environment.NewLine}{Environment.NewLine}{responseMessage}";
+            SetResponsePreviewStatus(responseMessage, ProtocolConfigPresentationModel.WarningBrush);
         }
     }
 
@@ -768,12 +649,12 @@ public sealed class ProtocolConfigViewModel : ViewModelProperties
             return false;
         }
 
-        if (string.IsNullOrWhiteSpace(SearchText))
+        if (string.IsNullOrWhiteSpace(_model.SearchText))
         {
             return true;
         }
 
-        string keyword = SearchText.Trim();
+        string keyword = _model.SearchText.Trim();
         return Contains(profile.Name, keyword) ||
                Contains(profile.Summary, keyword) ||
                profile.Commands.Any(command => Contains(command.Name, keyword));
@@ -786,25 +667,26 @@ public sealed class ProtocolConfigViewModel : ViewModelProperties
 
     private void SetPageStatus(string text, Brush brush)
     {
-        PageStatusText = text;
-        PageStatusBrush = brush;
+        _model.PageStatusText = text;
+        _model.PageStatusBrush = brush;
     }
 
     private void SetRequestPreviewStatus(string text, Brush brush)
     {
-        RequestPreviewStatusText = text;
-        RequestPreviewStatusBrush = brush;
+        _model.RequestPreviewStatusText = text;
+        _model.RequestPreviewStatusBrush = brush;
     }
 
     private void SetResponsePreviewStatus(string text, Brush brush)
     {
-        ResponsePreviewStatusText = text;
-        ResponsePreviewStatusBrush = brush;
+        _model.ResponsePreviewStatusText = text;
+        _model.ResponsePreviewStatusBrush = brush;
     }
 
     #endregion
 
     #region 配置加载与保存方法
+
     /// <summary>
     /// 在首次使用时生成默认示例协议配置。
     /// </summary>
@@ -940,6 +822,7 @@ public sealed class ProtocolConfigViewModel : ViewModelProperties
     #endregion
 
     #region 命令状态方法
+
     private void RaiseCommandStatesChanged()
     {
         RaiseCommandState(NewProfileCommand);

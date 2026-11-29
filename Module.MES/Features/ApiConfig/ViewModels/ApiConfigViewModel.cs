@@ -20,7 +20,7 @@ using System.Windows.Media;
 
 namespace Module.MES.Features.ApiConfig.ViewModels;
 
-public sealed class ApiConfigViewModel : ViewModelProperties
+public sealed class ApiConfigViewModel : ViewModelBase
 {
     #region 配置路径字段
 

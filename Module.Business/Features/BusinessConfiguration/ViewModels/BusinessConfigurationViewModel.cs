@@ -17,7 +17,7 @@ namespace Module.Business.Features.BusinessConfiguration.ViewModels;
 /// <summary>
 /// 业务配置页面视图模型，独立维护业务模板并组合现有步骤编辑器。
 /// </summary>
-public sealed class BusinessConfigurationViewModel : ViewModelProperties
+public sealed class BusinessConfigurationViewModel : ViewModelBase
 {
     #region 状态字段
 
@@ -39,14 +39,8 @@ public sealed class BusinessConfigurationViewModel : ViewModelProperties
     /// <summary>当前选中的操作步骤。</summary>
     private WorkStepOperation? _selectedOperation;
 
-    /// <summary>搜索关键字。</summary>
-    private string _searchText = string.Empty;
-
-    /// <summary>页面状态提示文案。</summary>
-    private string _pageStatusText = "等待编辑";
-
-    /// <summary>页面状态提示颜色。</summary>
-    private Brush _pageStatusBrush = NeutralBrush;
+    /// <summary>界面绑定模型，承载搜索关键字与页面状态提示等绑定属性。</summary>
+    private readonly BusinessConfigurationPresentationModel _model = new();
 
     #endregion
 
@@ -55,6 +49,14 @@ public sealed class BusinessConfigurationViewModel : ViewModelProperties
     /// <summary>构造函数：从磁盘加载业务配置、初始化编辑器与命令，并选中首个业务。</summary>
     public BusinessConfigurationViewModel()
     {
+        _model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(BusinessConfigurationPresentationModel.SearchText))
+            {
+                WorkStepsView.Refresh();
+            }
+        };
+
         WorkSteps = BusinessConfigurationStore.Load();
         WorkStepsView = CollectionViewSource.GetDefaultView(WorkSteps);
         WorkStepsView.Filter = FilterWorkSteps;
@@ -128,32 +130,8 @@ public sealed class BusinessConfigurationViewModel : ViewModelProperties
     /// <summary>选中业务的操作步骤集合，供界面绑定。</summary>
     public ObservableCollection<WorkStepOperation>? StepCollection => SelectedWorkStep?.Operations;
 
-    /// <summary>搜索关键字，变化时刷新业务列表过滤。</summary>
-    public string SearchText
-    {
-        get => _searchText;
-        set
-        {
-            if (SetField(ref _searchText, value ?? string.Empty))
-            {
-                WorkStepsView.Refresh();
-            }
-        }
-    }
-
-    /// <summary>页面状态提示文案。</summary>
-    public string PageStatusText
-    {
-        get => _pageStatusText;
-        private set => SetField(ref _pageStatusText, value);
-    }
-
-    /// <summary>页面状态提示颜色。</summary>
-    public Brush PageStatusBrush
-    {
-        get => _pageStatusBrush;
-        private set => SetField(ref _pageStatusBrush, value);
-    }
+    /// <summary>界面绑定模型，承载搜索关键字与页面状态提示等绑定属性。</summary>
+    public BusinessConfigurationPresentationModel Model => _model;
 
     /// <summary>当前业务操作是否全部勾选，支持表头全选/全不选。</summary>
     public bool AreAllStepsChecked
@@ -214,7 +192,7 @@ public sealed class BusinessConfigurationViewModel : ViewModelProperties
     {
         BusinessProfile workStep = new() { Name = GenerateUniqueName("业务") };
         WorkSteps.Add(workStep);
-        SearchText = string.Empty;
+        _model.SearchText = string.Empty;
         WorkStepsView.Refresh();
         SelectedWorkStep = workStep;
         SetStatus("已新增业务，保存后生效。", SuccessBrush);
@@ -247,7 +225,7 @@ public sealed class BusinessConfigurationViewModel : ViewModelProperties
 
         copy.MarkModified();
         WorkSteps.Add(copy);
-        SearchText = string.Empty;
+        _model.SearchText = string.Empty;
         WorkStepsView.Refresh();
         SelectedWorkStep = copy;
         SetStatus($"已复制业务：{copy.Name}。", SuccessBrush);
@@ -525,12 +503,12 @@ public sealed class BusinessConfigurationViewModel : ViewModelProperties
     /// <summary>业务列表过滤：按名称或操作摘要匹配搜索关键字（忽略大小写）。</summary>
     private bool FilterWorkSteps(object item)
     {
-        if (item is not BusinessProfile workStep || string.IsNullOrWhiteSpace(SearchText))
+        if (item is not BusinessProfile workStep || string.IsNullOrWhiteSpace(_model.SearchText))
         {
             return item is BusinessProfile;
         }
 
-        string keyword = SearchText.Trim();
+        string keyword = _model.SearchText.Trim();
         return workStep.Name.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
                workStep.Operations.Any(operation => operation.Summary.Contains(keyword, StringComparison.OrdinalIgnoreCase));
     }
@@ -557,8 +535,8 @@ public sealed class BusinessConfigurationViewModel : ViewModelProperties
     /// <summary>更新页面状态提示的文案与颜色。</summary>
     private void SetStatus(string text, Brush brush)
     {
-        PageStatusText = text;
-        PageStatusBrush = brush;
+        _model.PageStatusText = text;
+        _model.PageStatusBrush = brush;
     }
 
     /// <summary>统一刷新各命令的可用状态。</summary>

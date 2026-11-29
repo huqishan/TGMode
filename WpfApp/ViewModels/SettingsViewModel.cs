@@ -1,11 +1,11 @@
-using ControlLibrary;
+﻿using ControlLibrary;
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
 
 namespace WpfApp.ViewModels;
 
-public sealed class SettingsViewModel : ViewModelProperties
+public sealed class SettingsViewModel : ViewModelBase
 {
     private bool _isUpdatingLanguageSelection;
     private bool _isLanguageEventSubscribed;

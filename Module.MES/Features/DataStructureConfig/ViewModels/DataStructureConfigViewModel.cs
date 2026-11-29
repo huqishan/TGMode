@@ -21,7 +21,7 @@ using Microsoft.Win32;
 
 namespace Module.MES.Features.DataStructureConfig.ViewModels;
 
-public sealed class DataStructureConfigViewModel : ViewModelProperties
+public sealed class DataStructureConfigViewModel : ViewModelBase
 {
     #region 配置路径字段
 

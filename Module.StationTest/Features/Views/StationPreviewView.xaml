@@ -1,0 +1,108 @@
+<UserControl
+    x:Class="Module.StationTest.Features.Views.StationPreviewView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:Module.StationTest.Features.Views"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    d:DesignHeight="900"
+    d:DesignWidth="1600"
+    mc:Ignorable="d">
+    <!--  工位预览（精简信息）界面：顶部视图切换栏 + 标题信息栏 + 平铺的单工位精简概览  -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="12" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!--#region 头部：视图切换栏-->
+        <!--  视图切换栏：与交互原型一致的「详细工位 / 精简信息」胶囊按钮组  -->
+        <Border Grid.Row="0" Style="{StaticResource StationViewSwitchBarStyle}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition />
+                    <RowDefinition />
+                </Grid.RowDefinitions>
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton
+                        Content="详细工位"
+                        GroupName="StationViewSwitch"
+                        IsChecked="{Binding IsDetailView}"
+                        Style="{StaticResource StationViewSwitchToggleStyle}" />
+                    <RadioButton
+                        Margin="4,0,0,0"
+                        Content="精简信息"
+                        GroupName="StationViewSwitch"
+                        IsChecked="{Binding IsCompactView}"
+                        Style="{StaticResource StationViewSwitchToggleStyle}" />
+                </StackPanel>
+                <!--#region 头部：标题信息栏-->
+                <!--  标题信息栏：全宽扁平横条，与交互原型的 overview-head 一致  -->
+                <Border Grid.Row="1" Margin="10">
+                    <DockPanel LastChildFill="True">
+                        <StackPanel DockPanel.Dock="Left">
+                            <TextBlock
+                                FontSize="16"
+                                FontWeight="SemiBold"
+                                Foreground="{DynamicResource AppContentTextBrush}"
+                                Text="{Binding Title}" />
+                            <TextBlock
+                                Margin="0,3,0,0"
+                                FontSize="12"
+                                Style="{StaticResource AppMutedTextBlockStyle}"
+                                Text="{Binding Description}" />
+                        </StackPanel>
+                        <TextBlock
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Bottom"
+                            FontSize="12"
+                            Foreground="{DynamicResource AppMutedTextBrush}"
+                            Text="{Binding SummaryText}" />
+                    </DockPanel>
+                </Border>
+                <!--#endregion-->
+            </Grid>
+        </Border>
+        <!--#endregion-->
+
+        <!--  工位界面：WrapPanel 自动换行平铺  -->
+        <Grid Grid.Row="2">
+            <ListBox
+                Background="Transparent"
+                BorderThickness="0"
+                ItemContainerStyle="{StaticResource StationPanelItemStyle}"
+                ItemsSource="{Binding Stations}"
+                ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                ScrollViewer.VerticalScrollBarVisibility="Auto"
+                SelectedItem="{Binding SelectedStation, Mode=TwoWay}">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Border Margin="0,0,12,12" Style="{StaticResource StationPanelSelectedBorderStyle}">
+                            <Grid>
+                                <!--
+                                    模板内数据上下文是单个工位（TestViewModel），视图开关在页面级 ViewModel 上，
+                                    因此这里必须向上定位到页面级 DataContext 再取 IsCompactView / IsDetailView
+                                -->
+                                <local:TestMinView
+                                    Width="344"
+                                    VerticalAlignment="Top"
+                                    Visibility="{Binding DataContext.IsCompactView, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                <local:StationDetailView
+                                    Width="472"
+                                    Height="720"
+                                    VerticalAlignment="Top"
+                                    Visibility="{Binding DataContext.IsDetailView, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Converter={StaticResource BoolToVisibilityConverter}}" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Grid>
+    </Grid>
+</UserControl>

@@ -62,7 +62,7 @@ public sealed class BusinessExecutionService
     #region 实例状态
 
     /// <summary>编排方提供的暂停、取消上下文；独立执行为空。</summary>
-    private BusinessExecutionContext? _Context;
+    private BusinessExecutionContext? _context;
 
     /// <summary>步骤开始执行事件。</summary>
     public event EventHandler<BusinessStepExecutionEventArgs>? StepExecuting;
@@ -75,7 +75,7 @@ public sealed class BusinessExecutionService
     internal BusinessExecutionService(BusinessExecutionContext? context)
     {
         // 独立执行不支持外部停止，上下文持有永不取消的令牌。
-        _Context = context ?? new BusinessExecutionContext();
+        _context = context ?? new BusinessExecutionContext();
     }
 
     #endregion
@@ -107,7 +107,7 @@ public sealed class BusinessExecutionService
         }
 
         // 入参写入上下文：独立执行即本次调用参数，编排执行为本次业务数据集合。
-        _Context.ResetDatas(ToParameterMap(parameters));
+        _context.ResetDatas(ToParameterMap(parameters));
         try
         {
             IReadOnlyList<WorkStepOperation>? operations = steps;
@@ -158,8 +158,8 @@ public sealed class BusinessExecutionService
     {
         for (int index = 0; index < operations.Count; index++)
         {
-            await _Context.WaitIfPausedAsync().ConfigureAwait(false);
-            _Context.ThrowIfCancellationRequested();
+            await _context.WaitIfPausedAsync().ConfigureAwait(false);
+            _context.ThrowIfCancellationRequested();
 
             WorkStepOperation operation = operations[index];
             int stepNumber = index + 1;
@@ -168,12 +168,12 @@ public sealed class BusinessExecutionService
             // 条件执行：启用时先求值，条件不满足跳过本步骤（不触发执行事件）。
             if (condition.IsEnabled)
             {
-                string leftValue = _Context.GetValue(condition.LeftParameterType, condition.LeftValue);
-                string rightValue = _Context.GetValue(condition.RightParameterType, condition.RightValue);
+                string leftValue = _context.GetValue(condition.LeftParameterType, condition.LeftValue);
+                string rightValue = _context.GetValue(condition.RightParameterType, condition.RightValue);
                 if (!TryEvaluateCondition(condition.RelationOperator, leftValue, rightValue, out bool conditionMet))
                 {
                     string invalidMessage = $"Step {stepNumber} failed: 条件执行关系符“{condition.RelationOperator}”无效。";
-                    _Context.AddLog(invalidMessage);
+                    _context.AddLog(invalidMessage);
                     return ExecutionResult.Failure(invalidMessage);
                 }
 
@@ -183,19 +183,19 @@ public sealed class BusinessExecutionService
                     {
                         if (TryFindOperationIndexById(operations, condition.NgJumpStepId, out int jumpIndex))
                         {
-                            _Context.AddLog($"Step【{stepNumber}】，判断NG 跳转到步骤 {jumpIndex + 1}。");
+                            _context.AddLog($"Step【{stepNumber}】，判断NG 跳转到步骤 {jumpIndex + 1}。");
                             index = jumpIndex - 1;
                             continue;
                         }
 
                         // NG 跳转目标不存在时按失败处理，不再沿原失败路径继续。
                         string missingTargetMessage = $"Step【{stepNumber}】，判断NG 跳转目标“{condition.NgJumpStepId}”不存在。";
-                        _Context.AddLog(missingTargetMessage);
+                        _context.AddLog(missingTargetMessage);
                         return ExecutionResult.Failure(missingTargetMessage);
                     }
                     else
                     {
-                        _Context.AddLog($"Step {stepNumber} skipped: 条件不满足，跳过 {operation.Summary}。");
+                        _context.AddLog($"Step {stepNumber} skipped: 条件不满足，跳过 {operation.Summary}。");
                         continue;
                     }
 
@@ -203,7 +203,7 @@ public sealed class BusinessExecutionService
             }
 
             // 步骤前快照：用于 diff 出本步骤新增的数据。
-            Dictionary<string, string> datasBefore = new(_Context.Datas, StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, string> datasBefore = new(_context.Datas, StringComparer.OrdinalIgnoreCase);
 
             DateTime startTime = DateTime.Now;
             RaiseStepExecuting(new BusinessStepExecutionEventArgs(
@@ -233,7 +233,7 @@ public sealed class BusinessExecutionService
 
             if (operation.DelayMilliseconds > 0)
             {
-                await _Context.DelayWithControlAsync(operation.DelayMilliseconds).ConfigureAwait(false);
+                await _context.DelayWithControlAsync(operation.DelayMilliseconds).ConfigureAwait(false);
             }
 
             // 步骤后 diff：本步骤新增的数据即该步骤返回值，新增键统一为“返回值集合名_数据键”。
@@ -320,7 +320,7 @@ public sealed class BusinessExecutionService
 
         Dictionary<string, string> normalizedDatas = new(StringComparer.OrdinalIgnoreCase);
         Dictionary<string, string> stepReturnValues = new(StringComparer.OrdinalIgnoreCase);
-        foreach (KeyValuePair<string, string> pair in _Context.Datas)
+        foreach (KeyValuePair<string, string> pair in _context.Datas)
         {
             bool isNewKey = !datasBefore.ContainsKey(pair.Key);
             string key = isNewKey && !pair.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
@@ -333,7 +333,7 @@ public sealed class BusinessExecutionService
             }
         }
 
-        _Context.ResetDatas(normalizedDatas);
+        _context.ResetDatas(normalizedDatas);
         return stepReturnValues;
     }
 
@@ -401,16 +401,16 @@ public sealed class BusinessExecutionService
         }
 
         // 上下文切换到嵌套作用域：入参为嵌套步骤配置的输入参数（在外层作用域完成解析），返回值为全新字典。
-        Dictionary<string, string> previousDatas = new(_Context.Datas, StringComparer.OrdinalIgnoreCase);
-        _Context.ResetDatas(ResolveOperationParameterValues(operation));
-        _Context.AddLog($"开始执行嵌套业务：{businessName}。");
+        Dictionary<string, string> previousDatas = new(_context.Datas, StringComparer.OrdinalIgnoreCase);
+        _context.ResetDatas(ResolveOperationParameterValues(operation));
+        _context.AddLog($"开始执行嵌套业务：{businessName}。");
         try
         {
             ExecutionResult result = await ExecuteOperationsAsync(
                     businessName,
                     operations)
                 .ConfigureAwait(false);
-            _Context.AddLog(result.IsSuccess
+            _context.AddLog(result.IsSuccess
                 ? $"嵌套业务 {businessName} 执行完成。"
                 : $"嵌套业务 {businessName} 执行失败：{result.Message}");
             return result.IsSuccess
@@ -421,12 +421,12 @@ public sealed class BusinessExecutionService
         {
             // 无论成败都把嵌套内部返回值合并回外层（保留现场），再恢复外层作用域。
             string prefix = string.IsNullOrWhiteSpace(operation.ReturnValue) ? "_" : $"{operation.ReturnValue.Trim()}_";
-            foreach (KeyValuePair<string, string> returnValue in _Context.Datas)
+            foreach (KeyValuePair<string, string> returnValue in _context.Datas)
             {
                 previousDatas[prefix + returnValue.Key] = returnValue.Value;
             }
 
-            _Context.ResetDatas(previousDatas);
+            _context.ResetDatas(previousDatas);
         }
     }
 
@@ -440,7 +440,7 @@ public sealed class BusinessExecutionService
         string operationObjectName = operation.OperationObjectName?.Trim() ?? string.Empty;
         string operationId = operation.PCommandName?.Trim() ?? string.Empty;
         bool isSystemOperation = string.Equals(operationObjectName, "System", StringComparison.OrdinalIgnoreCase);
-        string catalogDeviceId = BusinessOperationBindingResolver.ResolveCatalogDeviceId(operationObjectName);
+        string catalogDeviceId = BusinessOperationCatalog.ResolveCatalogDeviceId(operationObjectName);
 
         if (isSystemOperation || BusinessOperationCatalog.Find(catalogDeviceId, operationId) is not null)
         {
@@ -451,10 +451,10 @@ public sealed class BusinessExecutionService
                     operationId,
                     parameterValues,
                     string.IsNullOrWhiteSpace(operationObjectName) ? null : operationObjectName,
-                    _Context)
+                    _context)
                 .ConfigureAwait(false);
 
-            _Context.ThrowIfCancellationRequested();
+            _context.ThrowIfCancellationRequested();
 
             // 业务返回值已由业务方法直接写入上下文 Datas，此处不再做前缀合并；
             // 业务方法返回 false 或调用异常已在 Invoker 内归一为失败结果。
@@ -475,7 +475,7 @@ public sealed class BusinessExecutionService
                 .OrderBy(parameter => parameter.Num)
                 .Where(parameter => !string.IsNullOrWhiteSpace(parameter.ParameterName))
                 .Select(parameter =>
-                    $"{parameter.ParameterName.Trim()}=\"{_Context.GetValue(parameter.ParameterType, parameter.Value)}\""));
+                    $"{parameter.ParameterName.Trim()}=\"{_context.GetValue(parameter.ParameterType, parameter.Value)}\""));
         string script = string.IsNullOrEmpty(parameterAssignments)
             ? operation.LuaScript ?? string.Empty
             : $"{parameterAssignments}{Environment.NewLine}{operation.LuaScript}";
@@ -492,13 +492,13 @@ public sealed class BusinessExecutionService
         {
             if (scriptResult is not Dictionary<string, object?> table)
             {
-                _Context.SetValue("Data", scriptResult?.ToString() ?? string.Empty);
+                _context.SetValue("Data", scriptResult?.ToString() ?? string.Empty);
                 continue;
             }
 
             foreach (KeyValuePair<string, object?> pair in table)
             {
-                _Context.SetValue(pair.Key, pair.Value?.ToString() ?? string.Empty);
+                _context.SetValue(pair.Key, pair.Value?.ToString() ?? string.Empty);
             }
         }
 
@@ -516,8 +516,8 @@ public sealed class BusinessExecutionService
     private ExecutionResult ExecuteJudge(
         WorkStepOperation operation)
     {
-        string leftValue = _Context.GetValue(operation.ConditionExecution.LeftParameterType, operation.ConditionExecution.LeftValue);
-        string rightValue = _Context.GetValue(operation.ConditionExecution.RightParameterType, operation.ConditionExecution.RightValue);
+        string leftValue = _context.GetValue(operation.ConditionExecution.LeftParameterType, operation.ConditionExecution.LeftValue);
+        string rightValue = _context.GetValue(operation.ConditionExecution.RightParameterType, operation.ConditionExecution.RightValue);
 
         string relationOperator = operation.ConditionExecution.RelationOperator?.Trim() ?? string.Empty;
         if (!TryEvaluateCondition(relationOperator, leftValue, rightValue, out bool result))
@@ -641,9 +641,9 @@ public sealed class BusinessExecutionService
         });
 
         DeviceExecutionActionResult result = await _mediator
-            .Send(new SendDeviceDataRequest(communicationName, new SendReceiveModel(message)), _Context.CancellationToken)
+            .Send(new SendDeviceDataRequest(communicationName, new SendReceiveModel(message)), _context.CancellationToken)
             .ConfigureAwait(false);
-        _Context.ThrowIfCancellationRequested();
+        _context.ThrowIfCancellationRequested();
 
         return result.IsSuccess
             ? ExecutionResult.Success(result.Result?.ToString() ?? string.Empty)
@@ -661,7 +661,7 @@ public sealed class BusinessExecutionService
     private Dictionary<string, string> ResolveOperationParameterValues(
         WorkStepOperation operation)
     {
-        return ResolveOperationParameterValues(_Context, operation);
+        return ResolveOperationParameterValues(_context, operation);
     }
 
     /// <summary>

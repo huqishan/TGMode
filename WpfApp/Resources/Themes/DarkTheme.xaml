@@ -25,6 +25,12 @@
     <SolidColorBrush x:Key="AppMutedTextBrush" Color="#A9BAD0" />
     <SolidColorBrush x:Key="AppCardBorderBrush" Color="#24FFFFFF" />
 
+    <!--  通用语义色：成功 / 危险 / 强调  -->
+    <SolidColorBrush x:Key="AppSuccessBrush" Color="#3DDC84" />
+    <SolidColorBrush x:Key="AppDangerBrush" Color="#FF6B6B" />
+    <SolidColorBrush x:Key="AppAccentBrush" Color="#2F6BFF" />
+    <SolidColorBrush x:Key="AppDangerSoftBrush" Color="#28FF6B6B" />
+
     <LinearGradientBrush x:Key="PanelBrush" StartPoint="0,0" EndPoint="1,1">
         <GradientStop Color="#CC0F1D31" Offset="0" />
         <GradientStop Color="#C9111A29" Offset="0.55" />
