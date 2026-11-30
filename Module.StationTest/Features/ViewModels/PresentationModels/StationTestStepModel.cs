@@ -167,7 +167,7 @@ public sealed class StationTestStepModel : ViewModelBase
 
     private double _elapsedMs;
 
-    /// <summary>步骤耗时（毫秒）。</summary>
+    /// <summary>步骤耗时（秒）。</summary>
     public double ElapsedMs
     {
         get => _elapsedMs;

@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Controls;
 
 namespace Module.StationTest.Features.Views;
@@ -14,6 +15,21 @@ public partial class StationDetailView : UserControl
     public StationDetailView()
     {
         InitializeComponent();
+    }
+
+    #endregion
+
+    #region 事件处理
+
+    /// <summary>点击左侧工步标题时，联动右侧分块表格滚动到对应分组。</summary>
+    private void StepTitleList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (StepTitleList.SelectedIndex < 0)
+        {
+            return;
+        }
+
+        (StepDetailItems.ItemContainerGenerator.ContainerFromIndex(StepTitleList.SelectedIndex) as FrameworkElement)?.BringIntoView();
     }
 
     #endregion

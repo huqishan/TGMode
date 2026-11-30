@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
 using ControlLibrary;
+using Module.StationTest.Features.Services;
 using Module.StationTest.Features.ViewModels.PresentationModels;
 using Shared.Infrastructure.Events;
 
@@ -39,24 +40,28 @@ public sealed class StationPreviewViewModel : ViewModelBase
     #region 构造函数
 
     /// <summary>
-    /// 构造并填充预览工位集合。
+    /// 构造并按工位配置填充预览工位集合。
     /// </summary>
     /// <param name="eventAggregator">事件聚合器，用于创建单工位 ViewModel。</param>
-    public StationPreviewViewModel(IEventAggregator eventAggregator)
+    /// <param name="stationProfileProvider">工位配置读取器，提供配置中启用的工位。</param>
+    public StationPreviewViewModel(IEventAggregator eventAggregator, IStationProfileProvider stationProfileProvider)
     {
         if (eventAggregator is null)
         {
             throw new ArgumentNullException(nameof(eventAggregator));
         }
 
+        if (stationProfileProvider is null)
+        {
+            throw new ArgumentNullException(nameof(stationProfileProvider));
+        }
+
         Stations = new ObservableCollection<TestViewModel>();
 
-        AddStation(eventAggregator, "装配检测工位", "666666", "READY", 12, 4, 0.00, 16, 0, "E514 · BMS静态检测", "—");
-        AddStation(eventAggregator, "绝缘耐压工位", "E5200143", "RUNNING", 8, 0, 18.62, 16, 50, "E520 · 绝缘耐压", "第 9 项 · 绝缘电阻");
-        AddStation(eventAggregator, "气密检测工位", "E5300088", "PASS", 16, 0, 42.10, 16, 100, "E530 · 气密检测", "本轮完成 · 共 16 项");
-        AddStation(eventAggregator, "EOL 综合工位", "E5400217", "FAIL", 11, 1, 5.25, 12, 100, "E540 · EOL综合", "第 12 项 · 漏电流");
-        AddStation(eventAggregator, "充电回路工位", "E5140091", "READY", 0, 0, 0.00, 0, 0, "E514 · BMS静态检测", "—");
-        AddStation(eventAggregator, "BMS 标定工位", "E5140092", "PAUSED", 6, 0, 12.40, 16, 38, "E514 · BMS静态检测", "第 7 项 · 闭环_BoostIntToIU");
+        foreach (StationProfileInfo profile in stationProfileProvider.GetEnabledStations())
+        {
+            AddStation(eventAggregator, profile);
+        }
 
         RefreshSummary();
         SelectedStation = Stations.Count > 0 ? Stations[0] : null;
@@ -113,38 +118,18 @@ public sealed class StationPreviewViewModel : ViewModelBase
 
     #region 内部方法
 
-    /// <summary>创建一个工位卡片数据上下文并加入集合。</summary>
-    private void AddStation(
-        IEventAggregator eventAggregator,
-        string name,
-        string barcode,
-        string status,
-        int okCount,
-        int ngCount,
-        double elapsed,
-        int total,
-        double progress,
-        string scheme,
-        string currentItem)
+    /// <summary>按工位配置创建一个工位卡片数据上下文并加入集合（初始就绪、统计归零）。</summary>
+    private void AddStation(IEventAggregator eventAggregator, StationProfileInfo profile)
     {
         TestViewModel station = new(eventAggregator);
         TestPresentationModel model = station.Model;
 
-        model.StationName = name;
-        model.Barcode = barcode;
-        model.Status = status;
-        model.OkCount = okCount;
-        model.NgCount = ngCount;
-        model.ElapsedSeconds = elapsed;
-        model.TotalCount = total;
-        model.Progress = progress;
+        model.StationName = profile.StationName;
+        model.Barcode = profile.StationCode;
+        model.Status = "READY";
         model.SchemeOptions = SchemeOptions;
-        model.Scheme = scheme;
-        model.CurrentItem = currentItem;
-
-        int completed = (int)Math.Round(progress / 100d * station.Steps.Count);
-        int failIndex = status == "FAIL" ? Math.Max(0, completed - 1) : -1;
-        station.SetSampleResults(completed, failIndex);
+        model.Scheme = SchemeOptions.FirstOrDefault() ?? string.Empty;
+        model.CurrentItem = "—";
 
         model.PropertyChanged += OnStationModelPropertyChanged;
         Stations.Add(station);

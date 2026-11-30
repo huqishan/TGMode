@@ -25,8 +25,8 @@ public sealed class TestViewModel : ViewModelBase, IDisposable
     /// <summary>演示一轮判定为 PASS 的概率。</summary>
     private const double PassProbability = 0.85;
 
-    /// <summary>单个测试步骤的演示耗时（毫秒），16 步合计约 5.3 秒。</summary>
-    private const double StepDurationMs = 330;
+    /// <summary>单个测试步骤的演示耗时（秒），16 步合计约 5.3 秒。</summary>
+    private const double StepDurationS = 3;
 
     /// <summary>演示用默认测试步骤：名称、分组、参考值与判断条件。</summary>
     private static readonly (string Name, string Group, double Value, string Condition)[] DefaultSteps =
@@ -92,8 +92,8 @@ public sealed class TestViewModel : ViewModelBase, IDisposable
     /// <summary>当前执行到的步骤下标。</summary>
     private int _currentStepIndex;
 
-    /// <summary>当前步骤已累计的演示耗时（毫秒）。</summary>
-    private double _stepElapsedMs;
+    /// <summary>当前步骤已累计的演示耗时（秒）。</summary>
+    private double _stepElapsedS;
 
     /// <summary>本轮预定判定失败时的失败步骤下标，开始测试时决定。</summary>
     private int _failStepIndex = -1;
@@ -200,7 +200,7 @@ public sealed class TestViewModel : ViewModelBase, IDisposable
                 ? step.ReferenceValue.ToString("0.######")
                 : (step.ReferenceValue * 1.2).ToString("0.######");
             step.Status = pass ? "PASS" : "FAIL";
-            step.ElapsedMs = 230 + (i % 7) * 18;
+            step.ElapsedMs = 230 + (i % 7) * 18 * 1000;
         }
 
         RefreshProgressState();
@@ -234,7 +234,7 @@ public sealed class TestViewModel : ViewModelBase, IDisposable
         _runWillPass = _random.NextDouble() < PassProbability;
         _failStepIndex = _runWillPass ? -1 : _random.Next(_steps.Count);
         _currentStepIndex = 0;
-        _stepElapsedMs = 0;
+        _stepElapsedS = 0;
         _model.Status = "RUNNING";
         _model.CurrentItem = $"第 1 项 · {_steps[0].Name}";
         _model.Progress = 0;
@@ -277,11 +277,11 @@ public sealed class TestViewModel : ViewModelBase, IDisposable
     private void OnTimerTick()
     {
         _model.ElapsedSeconds += _timer.Interval.TotalSeconds;
-        AdvanceSteps(_timer.Interval.TotalMilliseconds);
+        AdvanceSteps(_timer.Interval.TotalSeconds);
     }
 
     /// <summary>按步骤推进演示执行：当前步骤计时，达到单步耗时后判定并切换到下一步。</summary>
-    private void AdvanceSteps(double deltaMs)
+    private void AdvanceSteps(double deltaS)
     {
         if (_steps.Count == 0 || _currentStepIndex >= _steps.Count)
         {
@@ -290,22 +290,22 @@ public sealed class TestViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        _stepElapsedMs += deltaMs;
+        _stepElapsedS += deltaS;
         StationTestStepModel step = _steps[_currentStepIndex];
         step.Status = "执行中";
-        step.ElapsedMs = _stepElapsedMs;
+        step.ElapsedMs = _stepElapsedS;
         _model.Progress = Math.Round(_currentStepIndex * 100d / _steps.Count);
         RefreshProgressState();
         _model.CurrentItem = $"第 {step.Index} 项 · {step.Name}";
 
-        if (_stepElapsedMs < StepDurationMs)
+        if (_stepElapsedS < StepDurationS)
         {
             return;
         }
 
         CompleteStep(step);
         _currentStepIndex++;
-        _stepElapsedMs = 0;
+        _stepElapsedS = 0;
 
         if (_currentStepIndex >= _steps.Count)
         {
@@ -320,8 +320,8 @@ public sealed class TestViewModel : ViewModelBase, IDisposable
         bool pass = _currentStepIndex != _failStepIndex;
         step.Value = pass ? step.ReferenceValue.ToString("0.######") : (step.ReferenceValue * 1.2).ToString("0.######");
         step.Status = pass ? "PASS" : "FAIL";
-        step.ElapsedMs = StepDurationMs;
-        AddLog($"第 {step.Index} 项 {step.Name} 判定 {step.Status}，耗时 {StepDurationMs:0} ms。");
+        step.ElapsedMs = StepDurationS;
+        AddLog($"第 {step.Index} 项 {step.Name} 判定 {step.Status}，耗时 {StepDurationS:0} s。");
 
         if (!pass)
         {
@@ -410,7 +410,7 @@ public sealed class TestViewModel : ViewModelBase, IDisposable
             _currentStepIndex = _steps.Count - 1;
         }
 
-        _stepElapsedMs = 0;
+        _stepElapsedS = 0;
         _model.CurrentItem = $"第 {_steps[_currentStepIndex].Index} 项 · {_steps[_currentStepIndex].Name}";
     }
 
@@ -422,7 +422,7 @@ public sealed class TestViewModel : ViewModelBase, IDisposable
         foreach (IGrouping<string, StationTestStepModel> group in _steps.GroupBy(step => step.Group))
         {
             index++;
-            StationTestStepGroupModel model = new() { Title = $"Step: {index:00}.{group.Key}" };
+            StationTestStepGroupModel model = new() { Title = $"Step: {index:00}.{group.Key}", ShortTitle = group.Key };
             foreach (StationTestStepModel step in group)
             {
                 model.Steps.Add(step);
@@ -438,6 +438,7 @@ public sealed class TestViewModel : ViewModelBase, IDisposable
         foreach (StationTestStepGroupModel group in _stepGroups)
         {
             group.RefreshTestTime();
+            group.RefreshSummary();
         }
 
         OnPropertyChanged(nameof(ProgressText));

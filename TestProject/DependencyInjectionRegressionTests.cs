@@ -2,6 +2,7 @@
 using Autofac;
 using ControlLibrary.Controls.MessageDialog;
 using Module.MES.Features.ApiConfig.ViewModels;
+using Module.StationTest.Features.Services;
 using Module.StationTest.Features.ViewModels;
 using Module.User.Features.AccountManagement.Services;
 using Module.User.Features.Authentication.Services;
@@ -98,7 +99,13 @@ public sealed class DependencyInjectionRegressionTests
     {
         using IContainer container = BuildApplicationContainer();
         IEventAggregator eventAggregator = container.Resolve<IEventAggregator>();
-        StationPreviewViewModel viewModel = container.Resolve<StationPreviewViewModel>();
+
+        // 工位来源为工位配置读取器：注入测试桩提供 6 个工位，保持原有数量断言。
+        using ILifetimeScope scope = container.BeginLifetimeScope(builder =>
+            builder.RegisterInstance(new FakeStationProfileProvider(
+                "装配检测工位", "绝缘耐压工位", "气密检测工位", "EOL 综合工位", "充电回路工位", "BMS 标定工位"))
+                .As<IStationProfileProvider>());
+        StationPreviewViewModel viewModel = scope.Resolve<StationPreviewViewModel>();
 
         Assert.Multiple(() =>
         {
@@ -137,7 +144,12 @@ public sealed class DependencyInjectionRegressionTests
     public void StationPreviewViewModel_DetailViewSwitch_WithPerStationData()
     {
         using IContainer container = BuildApplicationContainer();
-        StationPreviewViewModel viewModel = container.Resolve<StationPreviewViewModel>();
+
+        // 注入 2 个工位的配置测试桩：覆盖选中工位与 Stations[1] 的独立数据断言。
+        using ILifetimeScope scope = container.BeginLifetimeScope(builder =>
+            builder.RegisterInstance(new FakeStationProfileProvider("装配检测工位", "绝缘耐压工位"))
+                .As<IStationProfileProvider>());
+        StationPreviewViewModel viewModel = scope.Resolve<StationPreviewViewModel>();
 
         Assert.Multiple(() =>
         {
@@ -171,6 +183,21 @@ public sealed class DependencyInjectionRegressionTests
 
         viewModel.IsDetailView = false;
         Assert.That(viewModel.IsCompactView, Is.True);
+    }
+
+    /// <summary>工位配置读取测试桩：按传入名称返回固定的启用工位列表。</summary>
+    private sealed class FakeStationProfileProvider : IStationProfileProvider
+    {
+        private readonly StationProfileInfo[] _stations;
+
+        public FakeStationProfileProvider(params string[] stationNames)
+        {
+            _stations = stationNames
+                .Select((name, index) => new StationProfileInfo(name, $"E5{index + 1:0000}"))
+                .ToArray();
+        }
+
+        public IReadOnlyList<StationProfileInfo> GetEnabledStations() => _stations;
     }
 
     private static IContainer BuildApplicationContainer()

@@ -7,6 +7,7 @@ using Module.Business.Services;
 using Module.Business.Services.BusinessOperations;
 using Module.Communication.Services;
 using Module.MES.Services;
+using Module.StationTest.Features.Services;
 using Module.User.Features.Authentication.Services;
 using Module.User.Services;
 using Shared.Infrastructure.DependencyInjection;
@@ -62,6 +63,11 @@ internal static class WpfAppComposition
             .As<IAuthenticationService>()
             .SingleInstance();
         builder.RegisterType<UserService>().SingleInstance();
+
+        // 工位预览的工位来源：读取 Business 工位配置中启用的工位。
+        builder.RegisterType<StationProfileProvider>()
+            .As<IStationProfileProvider>()
+            .SingleInstance();
     }
 
     private static void RegisterViewsAndViewModels(ContainerBuilder builder)

@@ -4,8 +4,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    d:DesignHeight="500"
-    d:DesignWidth="700"
+    d:DesignHeight="1920"
+    d:DesignWidth="1080"
     mc:Ignorable="d">
     <!--  详细工位界面：三栏工位面板，每工位独立方案、启停、Step 分块测试数据与运行日志；样式取自全局资源（ButtonStyle / BorderStyle / ListBoxStyle / LabelStyle）  -->
 
@@ -187,115 +187,219 @@
             </DockPanel>
         </Border>
 
-        <!--  中间：Step 分块测试数据，每块独立表头与分组测试时间（ms）  -->
-        <ScrollViewer
-            Margin="0,10,0,0"
-            HorizontalScrollBarVisibility="Disabled"
-            VerticalScrollBarVisibility="Auto">
-            <ItemsControl ItemsSource="{Binding StepGroups}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <StackPanel Margin="0,0,0,10">
-                            <!--  Step 标题 + 该组测试时间（ms）  -->
-                            <Grid Margin="0,6,0,4">
-                                <TextBlock
-                                    FontSize="11.5"
-                                    FontWeight="Bold"
-                                    Foreground="{DynamicResource AppContentTextBrush}"
-                                    Text="{Binding Title}" />
-                                <TextBlock
-                                    HorizontalAlignment="Right"
-                                    FontFamily="Consolas"
-                                    FontSize="10.5"
-                                    Foreground="{DynamicResource PrimaryButtonBrush}"
-                                    Text="{Binding TestTimeText}" />
-                            </Grid>
+        <!--  中间：左侧 Step 标题列表（工步名称 / 时间 / 结果）+ 右侧 Step 分块测试数据  -->
+        <Grid Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="170" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
 
-                            <!--  该组独立表头：测试项目 / 测试值 / 单位 / 测试结果 / 判断条件  -->
-                            <Border
-                                Padding="4,3"
-                                BorderBrush="{DynamicResource TabItemBorderBrush}"
-                                BorderThickness="0,1,0,1">
+            <!--  左侧：工步标题列表，点击工步联动右侧滚动到对应分块  -->
+            <Border
+                Grid.Column="0"
+                Background="{DynamicResource TabItemBackgroundBrush}"
+                BorderBrush="{DynamicResource TabItemBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
+                <DockPanel LastChildFill="True">
+                    <StackPanel DockPanel.Dock="Top">
+                        <Border
+                            Padding="6,4"
+                            Background="{DynamicResource TabCardBackgroundBrush}"
+                            BorderBrush="{DynamicResource TabItemBorderBrush}"
+                            BorderThickness="0,0,0,1">
+                            <TextBlock
+                                FontSize="10.5"
+                                FontWeight="SemiBold"
+                                Foreground="{DynamicResource AppMutedTextBrush}"
+                                Text="测试工步" />
+                        </Border>
+                        <Grid Margin="6,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="40" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource StationStepHeaderTextStyle}" Text="工步名称" />
+                            <TextBlock
+                                Grid.Column="2"
+                                HorizontalAlignment="Right"
+                                Style="{StaticResource StationStepHeaderTextStyle}"
+                                Text="结果" />
+                        </Grid>
+                        <Border BorderBrush="{DynamicResource TabItemBorderBrush}" BorderThickness="0,0,0,1" />
+                    </StackPanel>
+                    <ListBox
+                        x:Name="StepTitleList"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        ItemContainerStyle="{StaticResource StationStepListItemStyle}"
+                        ItemsSource="{Binding StepGroups}"
+                        ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                        SelectionChanged="StepTitleList_SelectionChanged">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="70" />
-                                        <ColumnDefinition Width="42" />
-                                        <ColumnDefinition Width="62" />
-                                        <ColumnDefinition Width="92" />
+                                        <ColumnDefinition Width="40" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock
-                                        Grid.Column="0"
-                                        Style="{StaticResource StationStepHeaderTextStyle}"
-                                        Text="测试项目" />
-                                    <TextBlock
-                                        Grid.Column="1"
-                                        Style="{StaticResource StationStepHeaderTextStyle}"
-                                        Text="测试值" />
+                                        FontSize="10.5"
+                                        Foreground="{DynamicResource AppContentTextBrush}"
+                                        Text="{Binding ShortTitle}"
+                                        TextTrimming="CharacterEllipsis"
+                                        ToolTip="{Binding Title}" />
                                     <TextBlock
                                         Grid.Column="2"
-                                        Style="{StaticResource StationStepHeaderTextStyle}"
-                                        Text="单位" />
-                                    <TextBlock
-                                        Grid.Column="3"
-                                        Style="{StaticResource StationStepHeaderTextStyle}"
-                                        Text="测试结果" />
-                                    <TextBlock
-                                        Grid.Column="4"
-                                        Style="{StaticResource StationStepHeaderTextStyle}"
-                                        Text="判断条件" />
+                                        HorizontalAlignment="Right"
+                                        FontSize="10"
+                                        FontWeight="SemiBold"
+                                        Foreground="{Binding StatusBrush}"
+                                        Text="{Binding ResultText}" />
                                 </Grid>
-                            </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
 
-                            <!--  该组数据行  -->
-                            <ItemsControl ItemsSource="{Binding Steps}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border Padding="4,3" Style="{StaticResource StationStepRowBorderStyle}">
+            <!--  右侧：Step 分块测试数据，每块独立表头与分组测试时间（s）  -->
+            <Border
+                Grid.Column="1"
+                Margin="8,0,0,0"
+                Background="{DynamicResource TabItemBackgroundBrush}"
+                BorderBrush="{DynamicResource TabItemBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
+                <DockPanel LastChildFill="True">
+                    <Border
+                        Padding="6,4"
+                        Background="{DynamicResource TabCardBackgroundBrush}"
+                        BorderBrush="{DynamicResource TabItemBorderBrush}"
+                        BorderThickness="0,0,0,1"
+                        DockPanel.Dock="Top">
+                        <TextBlock
+                            FontSize="10.5"
+                            FontWeight="SemiBold"
+                            Foreground="{DynamicResource AppMutedTextBrush}"
+                            Text="测试明细" />
+                    </Border>
+                    <!--  分块测试数据在受限高度内垂直滚动  -->
+                    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl x:Name="StepDetailItems" ItemsSource="{Binding StepGroups}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,0,0,10">
+                                        <!--  Step 标题 + 该组测试时间（s）  -->
+                                        <Grid Margin="4,6,0,4">
+                                            <TextBlock
+                                                FontSize="11.5"
+                                                FontWeight="Bold"
+                                                Foreground="{DynamicResource AppContentTextBrush}"
+                                                Text="{Binding Title}" />
+                                            <TextBlock
+                                                HorizontalAlignment="Right"
+                                                FontFamily="Consolas"
+                                                FontSize="10.5"
+                                                Foreground="{DynamicResource PrimaryButtonBrush}"
+                                                Text="{Binding TestTimeText}" />
+                                        </Grid>
+
+                                        <!--  该组独立表头：测试项目 / 测试值 / 单位 / 测试结果 / 判断条件  -->
+                                        <Border
+                                            Padding="4,3"
+                                            BorderBrush="{DynamicResource TabItemBorderBrush}"
+                                            BorderThickness="0,1,0,1">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="70" />
-                                                    <ColumnDefinition Width="42" />
-                                                    <ColumnDefinition Width="62" />
-                                                    <ColumnDefinition Width="92" />
+                                                    <ColumnDefinition Width="2.4*" />
+                                                    <ColumnDefinition Width="0.9*" />
+                                                    <ColumnDefinition Width="0.5*" />
+                                                    <ColumnDefinition Width="0.9*" />
+                                                    <ColumnDefinition Width="1.2*" />
                                                 </Grid.ColumnDefinitions>
                                                 <TextBlock
                                                     Grid.Column="0"
-                                                    Style="{StaticResource StationStepCellTextStyle}"
-                                                    Text="{Binding Name}" />
+                                                    Style="{StaticResource StationStepHeaderTextStyle}"
+                                                    Text="测试项目" />
                                                 <TextBlock
                                                     Grid.Column="1"
-                                                    HorizontalAlignment="Right"
-                                                    FontFamily="Consolas"
-                                                    Style="{StaticResource StationStepCellTextStyle}"
-                                                    Text="{Binding Value}" />
+                                                    HorizontalAlignment="Center"
+                                                    Style="{StaticResource StationStepHeaderTextStyle}"
+                                                    Text="测试值" />
                                                 <TextBlock
                                                     Grid.Column="2"
                                                     HorizontalAlignment="Center"
-                                                    Style="{StaticResource StationStepCellTextStyle}"
-                                                    Text="{Binding Unit}" />
+                                                    Style="{StaticResource StationStepHeaderTextStyle}"
+                                                    Text="单位" />
                                                 <TextBlock
                                                     Grid.Column="3"
                                                     HorizontalAlignment="Center"
-                                                    FontWeight="SemiBold"
-                                                    Foreground="{Binding StatusBrush}"
-                                                    Style="{StaticResource StationStepCellTextStyle}"
-                                                    Text="{Binding ResultText}" />
+                                                    Style="{StaticResource StationStepHeaderTextStyle}"
+                                                    Text="结果" />
                                                 <TextBlock
                                                     Grid.Column="4"
-                                                    FontFamily="Consolas"
-                                                    Style="{StaticResource StationStepCellTextStyle}"
-                                                    Text="{Binding Condition}" />
+                                                    Style="{StaticResource StationStepHeaderTextStyle}"
+                                                    Text="判断条件" />
                                             </Grid>
                                         </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </ScrollViewer>
+
+                                        <!--  该组数据行  -->
+                                        <ItemsControl ItemsSource="{Binding Steps}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Padding="4,3" Style="{StaticResource StationStepRowBorderStyle}">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="2.4*" />
+                                                                <ColumnDefinition Width="0.9*" />
+                                                                <ColumnDefinition Width="0.5*" />
+                                                                <ColumnDefinition Width="0.9*" />
+                                                                <ColumnDefinition Width="1.2*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock
+                                                                Grid.Column="0"
+                                                                Style="{StaticResource StationStepCellTextStyle}"
+                                                                Text="{Binding Name}"
+                                                                ToolTip="{Binding Name}" />
+                                                            <TextBlock
+                                                                Grid.Column="1"
+                                                                HorizontalAlignment="Center"
+                                                                FontFamily="Consolas"
+                                                                Style="{StaticResource StationStepCellTextStyle}"
+                                                                Text="{Binding Value}"
+                                                                ToolTip="{Binding Value}" />
+                                                            <TextBlock
+                                                                Grid.Column="2"
+                                                                HorizontalAlignment="Center"
+                                                                Style="{StaticResource StationStepCellTextStyle}"
+                                                                Text="{Binding Unit}" />
+                                                            <TextBlock
+                                                                Grid.Column="3"
+                                                                HorizontalAlignment="Center"
+                                                                FontWeight="SemiBold"
+                                                                Foreground="{Binding StatusBrush}"
+                                                                Style="{StaticResource StationStepCellTextStyle}"
+                                                                Text="{Binding ResultText}" />
+                                                            <TextBlock
+                                                                Grid.Column="4"
+                                                                FontFamily="Consolas"
+                                                                Style="{StaticResource StationStepCellTextStyle}"
+                                                                Text="{Binding Condition}"
+                                                                ToolTip="{Binding Condition}" />
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+        </Grid>
     </DockPanel>
 </UserControl>
