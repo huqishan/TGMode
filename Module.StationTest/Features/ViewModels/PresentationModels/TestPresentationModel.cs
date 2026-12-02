@@ -65,6 +65,19 @@ public sealed class TestPresentationModel : ViewModelBase
 
     #endregion
 
+    #region 工位编码
+
+    private string _stationCode = "ST-01";
+
+    /// <summary>工位编码。</summary>
+    public string StationCode
+    {
+        get => _stationCode;
+        set => SetField(ref _stationCode, value);
+    }
+
+    #endregion
+
     #region 测试进度
 
     private double _progress = 100d;
@@ -96,6 +109,19 @@ public sealed class TestPresentationModel : ViewModelBase
     {
         get => _barcode;
         set => SetField(ref _barcode, value, trimString: true);
+    }
+
+    #endregion
+
+    #region 条码卡显示状态
+
+    private bool _isBarcodeCardVisible = false;
+
+    /// <summary>条码输入卡（TestMaxView 页面中间的 productid 输入区）是否显示；回车确认后置为隐藏。</summary>
+    public bool IsBarcodeCardVisible
+    {
+        get => _isBarcodeCardVisible;
+        set => SetField(ref _isBarcodeCardVisible, value);
     }
 
     #endregion

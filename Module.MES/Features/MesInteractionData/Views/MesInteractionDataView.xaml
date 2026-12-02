@@ -1,0 +1,223 @@
+<UserControl
+    x:Class="Module.MES.Features.MesInteractionData.Views.MesInteractionDataView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:pager="clr-namespace:ControlLibrary.Controls.Pagination.Control;assembly=ControlLibrary"
+    xmlns:tr="clr-namespace:ControlLibrary.Controls.TimeRangePicker;assembly=ControlLibrary"
+    HorizontalAlignment="Stretch"
+    VerticalAlignment="Stretch"
+    d:DesignHeight="720"
+    d:DesignWidth="1500"
+    mc:Ignorable="d">
+    <UserControl.Resources>
+        <!--  备注：查询按钮用绿色主色，手动上传用蓝色主按钮，与截图配色一致。  -->
+        <Style
+            x:Key="MesQueryButtonStyle"
+            BasedOn="{StaticResource ActionButtonStyle}"
+            TargetType="Button">
+            <Setter Property="Background" Value="#16A34A" />
+            <Setter Property="BorderBrush" Value="#15803D" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!--  标题与状态  -->
+        <Border Grid.Row="0" Style="{StaticResource CardBorderStyle}">
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left">
+                    <TextBlock Style="{StaticResource SectionTitleStyle}" Text="MES交互数据" />
+                    <TextBlock
+                        Margin="0,6,0,0"
+                        Style="{StaticResource AppMutedTextBlockStyle}"
+                        Text="查询 MES 报文交互记录，支持按时间段、结果、方法类型与产品 ID 过滤，并可手动上传未上传记录。"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+                <Border
+                    Padding="12,6"
+                    VerticalAlignment="Top"
+                    Background="{DynamicResource TabCardBackgroundBrush}"
+                    BorderBrush="{DynamicResource TabItemBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="999"
+                    DockPanel.Dock="Right">
+                    <TextBlock
+                        FontWeight="SemiBold"
+                        Foreground="{Binding PageStatusBrush}"
+                        Text="{Binding PageStatusText}" />
+                </Border>
+            </DockPanel>
+        </Border>
+
+        <Border
+            Grid.Row="1"
+            Margin="0,12,0,0"
+            Style="{StaticResource CardBorderStyle}" Padding="18,0,18,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <!--  筛选栏  -->
+                <WrapPanel Margin="0,0,0,10" VerticalAlignment="Center">
+                    <StackPanel Margin="0,0,14,0">
+                        <TextBlock Style="{StaticResource FieldLabelStyle}" Text="结果" />
+                        <ComboBox
+                            Width="110"
+                            ItemContainerStyle="{StaticResource InputComboBoxItemStyle}"
+                            ItemsSource="{Binding ResultOptions}"
+                            SelectedItem="{Binding SelectedResult, Mode=TwoWay}"
+                            Style="{StaticResource UnderlineComboBoxStyle}" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,14,0">
+                        <TextBlock Style="{StaticResource FieldLabelStyle}" Text="方法类型" />
+                        <ComboBox
+                            Width="140"
+                            ItemContainerStyle="{StaticResource InputComboBoxItemStyle}"
+                            ItemsSource="{Binding MethodTypeOptions}"
+                            SelectedItem="{Binding SelectedMethodType, Mode=TwoWay}"
+                            Style="{StaticResource UnderlineComboBoxStyle}" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,14,0">
+                        <TextBlock Style="{StaticResource FieldLabelStyle}" Text="时间段" />
+                        <!--  通用时间段控件：日期与时间均由点选产生，日期为空表示不限。  -->
+                        <tr:TimeRangePicker
+                            EndDate="{Binding EndDate, Mode=TwoWay}"
+                            EndTimeText="{Binding EndTimeText, Mode=TwoWay}"
+                            StartDate="{Binding StartDate, Mode=TwoWay}"
+                            StartTimeText="{Binding StartTimeText, Mode=TwoWay}" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,14,0">
+                        <TextBlock Style="{StaticResource FieldLabelStyle}" Text="产品ID" />
+                        <TextBox
+                            Width="200"
+                            Style="{StaticResource UnderlineTextBoxStyle}"
+                            Text="{Binding ProductId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                    <StackPanel
+                        Margin="6,0,0,0"
+                        VerticalAlignment="Bottom"
+                        Orientation="Horizontal">
+                        <Button
+                            Command="{Binding QueryCommand}"
+                            Content="查询"
+                            Style="{StaticResource MesQueryButtonStyle}" />
+                        <Button
+                            Margin="0"
+                            Command="{Binding ManualUploadCommand}"
+                            Content="手动上传"
+                            Style="{StaticResource PrimaryActionButtonStyle}" />
+                    </StackPanel>
+                </WrapPanel>
+                <!--  数据表格  -->
+                <DataGrid
+                    Grid.Row="1"
+                    IsReadOnly="True"
+                    ItemsSource="{Binding Records}"
+                    RowHeight="38"
+                    Style="{StaticResource DataGridStyle}">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Width="42" CanUserResize="False">
+                            <DataGridTemplateColumn.Header>
+                                <CheckBox
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    IsChecked="{Binding IsAllSelected, Mode=TwoWay}"
+                                    ToolTip="全选当前页" />
+                            </DataGridTemplateColumn.Header>
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <CheckBox
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn
+                            Width="180"
+                            Binding="{Binding ProductId}"
+                            Header="产品ID"
+                            IsReadOnly="True" />
+                        <DataGridTextColumn
+                            Width="90"
+                            Binding="{Binding TestResult}"
+                            Header="测试结果"
+                            IsReadOnly="True">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style BasedOn="{StaticResource CellTextBlockStyle}" TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding TestResult}" Value="PASS">
+                                            <Setter Property="Foreground" Value="#16A34A" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding TestResult}" Value="FAIL">
+                                            <Setter Property="Foreground" Value="#DC2626" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn
+                            Width="170"
+                            Binding="{Binding RecordTime, StringFormat='yyyy-MM-dd HH:mm:ss'}"
+                            Header="记录时间"
+                            IsReadOnly="True" />
+                        <DataGridTextColumn
+                            Width="130"
+                            Binding="{Binding MethodType}"
+                            Header="方法类型"
+                            IsReadOnly="True" />
+                        <DataGridTextColumn
+                            Width="100"
+                            Binding="{Binding MessageStatus}"
+                            Header="消息状态"
+                            IsReadOnly="True">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style BasedOn="{StaticResource CellTextBlockStyle}" TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding MessageStatus}" Value="已上传">
+                                            <Setter Property="Foreground" Value="#16A34A" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding MessageStatus}" Value="未上传">
+                                            <Setter Property="Foreground" Value="#D97706" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding MessageStatus}" Value="上传失败">
+                                            <Setter Property="Foreground" Value="#DC2626" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn
+                            Width="*"
+                            Binding="{Binding ClientInfo}"
+                            Header="客户端信息"
+                            IsReadOnly="True" />
+                    </DataGrid.Columns>
+                </DataGrid>
+                <!--  分页  -->
+                <Border
+                    Grid.Row="2"
+                    Margin="0,12,0,10"
+                    BorderThickness="1"
+                    CornerRadius="8">
+                    <!--  通用分页控件：总数/每页条数在左，翻页与页码跳转在右；页码变化经 GoToPageCommand 回到 VM。  -->
+                    <pager:Pagination
+                        CurrentPageIndex="{Binding PageIndex, Mode=OneWay}"
+                        PageChangedCommand="{Binding GoToPageCommand}"
+                        PageSize="{Binding PageSize, Mode=TwoWay}"
+                        PageSizeOptions="{Binding PageSizeOptions}"
+                        TotalCount="{Binding TotalCount}" />
+                </Border>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

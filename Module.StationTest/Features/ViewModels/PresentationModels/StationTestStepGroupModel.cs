@@ -36,7 +36,7 @@ public sealed class StationTestStepGroupModel : ViewModelBase
     #region 分组测试时间
 
     /// <summary>该组累计测试时间文本，例如「测试时间（s）：1330 s」。</summary>
-    public string TestTimeText => $"测试时间（s）：{Steps.Sum(step => step.ElapsedMs):0} s";
+    public string TestTimeText => $"测试时间（s）：{Steps.Sum(step => step.ElapsedS):0} s";
 
     /// <summary>通知界面重新读取分组测试时间（步骤耗时变化后调用）。</summary>
     public void RefreshTestTime() => OnPropertyChanged(nameof(TestTimeText));
@@ -46,7 +46,7 @@ public sealed class StationTestStepGroupModel : ViewModelBase
     #region 左侧工步列表摘要
 
     /// <summary>该组累计耗时（秒），供左侧「时间」列显示。</summary>
-    public string ElapsedText => $"{Steps.Sum(step => step.ElapsedMs):0} s";
+    public string ElapsedText => $"{Steps.Sum(step => step.ElapsedS):0} s";
 
     /// <summary>该组聚合结果：FAIL 优先，其次执行中 / 进行中 / PASS / 未执行。</summary>
     public string ResultText

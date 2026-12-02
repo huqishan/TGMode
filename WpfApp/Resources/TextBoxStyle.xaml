@@ -7,6 +7,53 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Foreground" Value="{DynamicResource AppContentTextBrush}" />
     </Style>
+
+    <!--  筛选栏下划线式文本框：透明背景、无边框、仅底边 1px 下划线，与 TimeRangePicker / UnderlineComboBoxStyle 风格一致。  -->
+    <Style x:Key="UnderlineTextBoxStyle" TargetType="TextBox">
+        <Setter Property="Height" Value="30" />
+        <Setter Property="Padding" Value="2,0,2,3" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{DynamicResource AppContentTextBrush}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource AppContentTextBrush}" />
+        <Setter Property="SelectionBrush" Value="{DynamicResource PrimaryButtonBrush}" />
+        <Setter Property="SelectionTextBrush" Value="{DynamicResource PrimaryButtonForegroundBrush}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <!--  透明背景铺满以便整块区域都能点击聚焦  -->
+                    <Grid Background="Transparent" SnapsToDevicePixels="True">
+                        <Border
+                            x:Name="Underline"
+                            VerticalAlignment="Bottom"
+                            BorderBrush="{DynamicResource TabItemBorderBrush}"
+                            BorderThickness="0,0,0,1" />
+                        <ScrollViewer
+                            x:Name="PART_ContentHost"
+                            Padding="{TemplateBinding Padding}"
+                            VerticalAlignment="Center"
+                            Focusable="False"
+                            HorizontalScrollBarVisibility="Hidden"
+                            VerticalScrollBarVisibility="Hidden" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Underline" Property="BorderBrush" Value="{DynamicResource TabItemHoverBorderBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                            <Setter TargetName="Underline" Property="BorderBrush" Value="{DynamicResource PrimaryButtonBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.56" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="DataStructureTextBoxStyle" TargetType="TextBox">
         <Setter Property="Padding" Value="12,0" />
         <Setter Property="FontSize" Value="15" />

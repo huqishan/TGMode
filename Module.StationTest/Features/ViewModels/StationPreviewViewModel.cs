@@ -18,8 +18,8 @@ public sealed class StationPreviewViewModel : ViewModelBase
 {
     #region 常量
 
-    /// <summary>预览工位可选测试方案，覆盖所有样例工位，保证卡片 ComboBox 能正确回显。</summary>
-    private static readonly string[] SchemeOptions =
+    /// <summary>方案管理未配置任何方案时的演示兜底选项，保证卡片 ComboBox 与测试演示可用。</summary>
+    private static readonly string[] FallbackSchemeOptions =
     [
         "E514 · BMS静态检测",
         "E520 · 绝缘耐压",
@@ -35,16 +35,26 @@ public sealed class StationPreviewViewModel : ViewModelBase
     private TestViewModel? _selectedStation;
     private bool _isDetailView;
 
+    /// <summary>方案管理配置的方案名称列表（空配置时回退演示选项）。</summary>
+    private readonly IReadOnlyList<string> _schemeOptions;
+
+    /// <summary>方案名到业务步骤分组的映射，用于工位卡片步骤联动。</summary>
+    private readonly IReadOnlyDictionary<string, IReadOnlyList<string>> _schemeStepGroups;
+
     #endregion
 
     #region 构造函数
 
     /// <summary>
-    /// 构造并按工位配置填充预览工位集合。
+    /// 构造并按工位配置填充预览工位集合，方案选项来自方案管理配置。
     /// </summary>
     /// <param name="eventAggregator">事件聚合器，用于创建单工位 ViewModel。</param>
     /// <param name="stationProfileProvider">工位配置读取器，提供配置中启用的工位。</param>
-    public StationPreviewViewModel(IEventAggregator eventAggregator, IStationProfileProvider stationProfileProvider)
+    /// <param name="schemeCatalogProvider">方案目录读取器，提供方案管理配置的方案。</param>
+    public StationPreviewViewModel(
+        IEventAggregator eventAggregator,
+        IStationProfileProvider stationProfileProvider,
+        ISchemeCatalogProvider schemeCatalogProvider)
     {
         if (eventAggregator is null)
         {
@@ -55,6 +65,17 @@ public sealed class StationPreviewViewModel : ViewModelBase
         {
             throw new ArgumentNullException(nameof(stationProfileProvider));
         }
+
+        if (schemeCatalogProvider is null)
+        {
+            throw new ArgumentNullException(nameof(schemeCatalogProvider));
+        }
+
+        IReadOnlyList<SchemeInfo> schemes = schemeCatalogProvider.GetSchemes();
+        _schemeOptions = schemes.Count > 0 ? schemes.Select(scheme => scheme.Name).ToArray() : FallbackSchemeOptions;
+        _schemeStepGroups = schemes.ToDictionary(
+            scheme => scheme.Name,
+            scheme => (IReadOnlyList<string>)scheme.StepGroupNames.ToList());
 
         Stations = new ObservableCollection<TestViewModel>();
 
@@ -74,8 +95,8 @@ public sealed class StationPreviewViewModel : ViewModelBase
     /// <summary>预览工位集合，元素类型与 TestMinView 的绑定契约一致。</summary>
     public ObservableCollection<TestViewModel> Stations { get; }
 
-    /// <summary>界面标题。</summary>
-    public string Title => "工位预览 · 精简信息";
+    /// <summary>界面标题，视图名称跟随当前视图切换变化。</summary>
+    public string Title => IsDetailView ? "工位预览 · 详细工位" : "工位预览 · 精简信息";
 
     /// <summary>界面说明。</summary>
     public string Description => "同屏查看多个工位的运行状态、测试数据与当前项目。";
@@ -103,6 +124,7 @@ public sealed class StationPreviewViewModel : ViewModelBase
             if (SetField(ref _isDetailView, value))
             {
                 OnPropertyChanged(nameof(IsCompactView));
+                OnPropertyChanged(nameof(Title));
             }
         }
     }
@@ -122,13 +144,13 @@ public sealed class StationPreviewViewModel : ViewModelBase
     private void AddStation(IEventAggregator eventAggregator, StationProfileInfo profile)
     {
         TestViewModel station = new(eventAggregator);
+        station.ConfigureSchemes(_schemeOptions, _schemeStepGroups);
         TestPresentationModel model = station.Model;
 
         model.StationName = profile.StationName;
-        model.Barcode = profile.StationCode;
+        model.StationCode = profile.StationCode;
         model.Status = "READY";
-        model.SchemeOptions = SchemeOptions;
-        model.Scheme = SchemeOptions.FirstOrDefault() ?? string.Empty;
+        model.Scheme = _schemeOptions.FirstOrDefault() ?? string.Empty;
         model.CurrentItem = "—";
 
         model.PropertyChanged += OnStationModelPropertyChanged;

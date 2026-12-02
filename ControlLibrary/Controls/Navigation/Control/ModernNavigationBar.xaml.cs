@@ -551,6 +551,7 @@ namespace ControlLibrary.Controls.Navigation.Control
             string? iconKey = item.ImageIconPath;
             if (!string.IsNullOrWhiteSpace(iconKey))
             {
+                // IconFactory 统一分发：注册过 iconfont 的渲染为字体图标，否则回退矢量图标。
                 return CreateThemedIcon(iconKey, NavIconBrushKey, 18);
             }
 

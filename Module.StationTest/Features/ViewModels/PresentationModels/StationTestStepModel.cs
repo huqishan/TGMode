@@ -165,13 +165,13 @@ public sealed class StationTestStepModel : ViewModelBase
 
     #region 耗时
 
-    private double _elapsedMs;
+    private double _elapsedS;
 
     /// <summary>步骤耗时（秒）。</summary>
-    public double ElapsedMs
+    public double ElapsedS
     {
-        get => _elapsedMs;
-        set => SetField(ref _elapsedMs, value);
+        get => _elapsedS;
+        set => SetField(ref _elapsedS, value);
     }
 
     #endregion

@@ -13,12 +13,6 @@ namespace Module.StationTest.Features.Converters;
 /// </summary>
 public sealed class StationPanelSizeConverter : IMultiValueConverter
 {
-    /// <summary>三个及以上工位时的固定卡片宽（px）。</summary>
-    private const double FixedWidth = 500;
-
-    /// <summary>三个及以上工位时的固定卡片高（px）。</summary>
-    private const double FixedHeight = 720;
-
     /// <summary>卡片 Margin 的右 / 下间距（px）。</summary>
     private const double CardMargin = 12;
 
@@ -29,10 +23,10 @@ public sealed class StationPanelSizeConverter : IMultiValueConverter
     private const double DoubleColumnReserve = 21;
 
     /// <summary>布局未完成时宿主尺寸为 0，用下限防止卡片塌缩。</summary>
-    private const double MinWidth = 320;
+    private const double MinWidth = 500;
 
     /// <summary>同上，高度下限。</summary>
-    private const double MinHeight = 400;
+    private const double MinHeight = 720;
 
     public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
     {
@@ -50,7 +44,10 @@ public sealed class StationPanelSizeConverter : IMultiValueConverter
 
         if (count >= 3)
         {
-            return forWidth ? FixedWidth : FixedHeight;
+            //return forWidth ? FixedWidth : FixedHeight;
+            return forWidth
+                ? Math.Max(MinWidth, (hostWidth - CardMargin * 3 - Slack - DoubleColumnReserve) / 3)
+                : Math.Max(MinHeight, hostHeight - CardMargin - Slack) - (count <= 3 ? 0 : 45);
         }
 
         if (count == 2)

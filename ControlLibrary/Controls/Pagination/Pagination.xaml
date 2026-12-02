@@ -1,0 +1,187 @@
+<UserControl
+    x:Class="ControlLibrary.Controls.Pagination.Control.Pagination"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:ControlLibrary.Controls.Pagination.Control"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:root="clr-namespace:ControlLibrary"
+    x:Name="Root"
+    d:DesignHeight="40"
+    d:DesignWidth="800"
+    mc:Ignorable="d">
+    <UserControl.Resources>
+        <!--  透明无边框图标/导航按钮，观感对齐 ActionButtonStyle（圆角 8、按下变暗、禁用变灰），可用 NavButtonStyle 覆盖。  -->
+        <Style x:Key="DefaultNavButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="9,5" />
+            <Setter Property="Margin" Value="0,0,4,0" />
+            <Setter Property="MinWidth" Value="30" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="{DynamicResource AppContentTextBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border
+                            x:Name="Bd"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="8"
+                            SnapsToDevicePixels="True">
+                            <ContentPresenter
+                                Margin="{TemplateBinding Padding}"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.92" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.78" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource DisabledButtonBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!--  页码方块按钮：当前页用主色高亮，可用 NumberButtonStyle 覆盖。  -->
+        <Style
+            x:Key="DefaultNumberButtonStyle"
+            BasedOn="{StaticResource DefaultNavButtonStyle}"
+            TargetType="local:PagerButton">
+            <Setter Property="Background" Value="{DynamicResource TabCardBackgroundBrush}" />
+            <Style.Triggers>
+                <Trigger Property="IsActive" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource PrimaryButtonBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource PrimaryButtonForegroundBrush}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <DockPanel LastChildFill="False">
+        <!--  左侧：总数 + 每页条数  -->
+        <StackPanel
+            VerticalAlignment="Center"
+            DockPanel.Dock="Left"
+            Orientation="Horizontal">
+            <TextBlock
+                VerticalAlignment="Center"
+                Style="{DynamicResource AppMutedTextBlockStyle}"
+                Text="{Binding TotalCount, ElementName=Root, StringFormat='共 {0} 条数据'}" />
+            <ComboBox
+                Width="100"
+                Margin="12,0,0,0"
+                VerticalAlignment="Center"
+                ItemContainerStyle="{DynamicResource InputComboBoxItemStyle}"
+                ItemsSource="{Binding PageSizeOptions, ElementName=Root}"
+                SelectedItem="{Binding PageSize, ElementName=Root, Mode=TwoWay}"
+                Style="{DynamicResource InputComboBoxStyle}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding StringFormat='{}{0}条/页'}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+        </StackPanel>
+
+        <!--  右侧：翻页 + 页码 + 跳转  -->
+        <StackPanel
+            VerticalAlignment="Center"
+            DockPanel.Dock="Right"
+            Orientation="Horizontal">
+            <Button
+                x:Name="FirstButton"
+                Click="FirstButton_Click"
+                Style="{Binding NavButtonStyle, ElementName=Root, TargetNullValue={StaticResource DefaultNavButtonStyle}}"
+                ToolTip="首页">
+                <!--  首页用末页图标旋转 180 度。  -->
+                <root:PackIcon
+                    FontSize="14"
+                    Kind="a-diyiye3"
+                    Rotation="180" />
+            </Button>
+            <Button
+                x:Name="PreviousButton"
+                Click="PreviousButton_Click"
+                Style="{Binding NavButtonStyle, ElementName=Root, TargetNullValue={StaticResource DefaultNavButtonStyle}}"
+                ToolTip="上一页">
+                <root:PackIcon FontSize="14" Kind="a-diyiye1" />
+            </Button>
+
+            <ItemsControl
+                Margin="4,0"
+                VerticalAlignment="Center"
+                ItemsSource="{Binding PageNumbers, ElementName=Root}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Grid>
+                            <TextBlock
+                                x:Name="EllipsisText"
+                                Margin="4,0"
+                                VerticalAlignment="Center"
+                                Text="…"
+                                Visibility="Collapsed" />
+                            <local:PagerButton
+                                x:Name="PageButton"
+                                Click="PageNumberButton_Click"
+                                Content="{Binding Number}"
+                                IsActive="{Binding IsCurrent}"
+                                Style="{Binding NumberButtonStyle, RelativeSource={RelativeSource AncestorType={x:Type local:Pagination}}, TargetNullValue={StaticResource DefaultNumberButtonStyle}}" />
+                        </Grid>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsEllipsis}" Value="True">
+                                <Setter TargetName="EllipsisText" Property="Visibility" Value="Visible" />
+                                <Setter TargetName="PageButton" Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Button
+                x:Name="NextButton"
+                Click="NextButton_Click"
+                Style="{Binding NavButtonStyle, ElementName=Root, TargetNullValue={StaticResource DefaultNavButtonStyle}}"
+                ToolTip="下一页">
+                <root:PackIcon FontSize="14" Kind="a-diyiye2" />
+            </Button>
+            <Button
+                x:Name="LastButton"
+                Click="LastButton_Click"
+                Style="{Binding NavButtonStyle, ElementName=Root, TargetNullValue={StaticResource DefaultNavButtonStyle}}"
+                ToolTip="末页">
+                <root:PackIcon FontSize="14" Kind="a-diyiye3" />
+            </Button>
+
+            <TextBox
+                x:Name="TargetPageBox"
+                Width="46"
+                Height="25"
+                Margin="8,0,4,0"
+                Padding="0"
+                VerticalAlignment="Center"
+                HorizontalContentAlignment="Center"
+                VerticalContentAlignment="Center"
+                KeyDown="TargetPageBox_KeyDown"
+                Style="{DynamicResource InputTextBoxStyle}"
+                ToolTip="输入页码后按回车跳转" />
+            <Button
+                Click="GoToButton_Click"
+                Content="跳转"
+                Style="{Binding NavButtonStyle, ElementName=Root, TargetNullValue={StaticResource DefaultNavButtonStyle}}" />
+        </StackPanel>
+    </DockPanel>
+</UserControl>

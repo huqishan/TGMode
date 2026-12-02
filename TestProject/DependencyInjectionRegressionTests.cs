@@ -185,6 +185,47 @@ public sealed class DependencyInjectionRegressionTests
         Assert.That(viewModel.IsCompactView, Is.True);
     }
 
+    /// <summary>方案目录驱动方案下拉与步骤联动，页面标题跟随视图切换。</summary>
+    [Test]
+    [Apartment(ApartmentState.STA)]
+    public void StationPreviewViewModel_SchemeCatalog_DrivesStepsAndTitle()
+    {
+        using IContainer container = BuildApplicationContainer();
+        using ILifetimeScope scope = container.BeginLifetimeScope(builder =>
+        {
+            builder.RegisterInstance(new FakeStationProfileProvider("装配检测工位", "绝缘耐压工位"))
+                .As<IStationProfileProvider>();
+            builder.RegisterInstance(new FakeSchemeCatalogProvider(
+                ("方案A · 静态检测", new[] { "上电检测", "充电回路" }),
+                ("方案B · 耐压检测", new[] { "耐压检测" })))
+                .As<ISchemeCatalogProvider>();
+        });
+        StationPreviewViewModel viewModel = scope.Resolve<StationPreviewViewModel>();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.Stations.Select(station => station.Model.Scheme), Is.All.EqualTo("方案A · 静态检测"));
+            Assert.That(
+                viewModel.Stations[0].Model.SchemeOptions,
+                Is.EqualTo(new[] { "方案A · 静态检测", "方案B · 耐压检测" }));
+            // 方案 A 配置 2 个业务步骤，每个步骤生成 3 个演示测试项。
+            Assert.That(viewModel.Stations.Select(station => station.Steps.Count), Is.All.EqualTo(6));
+            Assert.That(viewModel.Title, Does.Contain("精简信息"));
+        });
+
+        viewModel.IsDetailView = true;
+        Assert.That(viewModel.Title, Does.Contain("详细工位"));
+
+        TestViewModel station = viewModel.SelectedStation!;
+        station.Model.Scheme = "方案B · 耐压检测";
+        Assert.Multiple(() =>
+        {
+            Assert.That(station.Steps, Has.Count.EqualTo(3));
+            Assert.That(station.Steps.Select(step => step.Group), Is.All.EqualTo("耐压检测"));
+            Assert.That(station.Model.Status, Is.EqualTo("READY"));
+        });
+    }
+
     /// <summary>工位配置读取测试桩：按传入名称返回固定的启用工位列表。</summary>
     private sealed class FakeStationProfileProvider : IStationProfileProvider
     {
@@ -198,6 +239,20 @@ public sealed class DependencyInjectionRegressionTests
         }
 
         public IReadOnlyList<StationProfileInfo> GetEnabledStations() => _stations;
+    }
+
+    /// <summary>方案目录读取测试桩：按传入的方案与业务步骤分组返回固定的方案列表。</summary>
+    private sealed class FakeSchemeCatalogProvider : ISchemeCatalogProvider
+    {
+        private readonly (string Name, string[] Groups)[] _schemes;
+
+        public FakeSchemeCatalogProvider(params (string Name, string[] Groups)[] schemes)
+        {
+            _schemes = schemes;
+        }
+
+        public IReadOnlyList<SchemeInfo> GetSchemes() =>
+            _schemes.Select(scheme => new SchemeInfo(scheme.Name, scheme.Groups)).ToArray();
     }
 
     private static IContainer BuildApplicationContainer()

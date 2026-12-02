@@ -23,8 +23,8 @@ namespace ControlLibrary.Controls.Navigation.Control
     /// </summary>
     public partial class ModernNavigationBarNew : UserControl
     {
-        private const double ExpandedPaneWidth = 320;
-        private const double CompactPaneWidth = 88;
+        private const double ExpandedPaneWidth = 260;
+        private const double CompactPaneWidth = 76;
         private const string NavSelectedItemBrushKey = "NavSelectedItemBrush";
         private const string NavSelectedBorderBrushKey = "NavSelectedBorderBrush";
         private const string NavDescriptionTextBlockStyleKey = "NavDescriptionTextBlockStyle";
@@ -233,8 +233,8 @@ namespace ControlLibrary.Controls.Navigation.Control
             }
 
             PaneRoot.Padding = IsPaneOpen
-                ? new Thickness(22)
-                : new Thickness(14, 22, 14, 22);
+                ? new Thickness(14, 18, 14, 18)
+                : new Thickness(12, 18, 12, 18);
 
             HeaderTextStack.Visibility = IsPaneOpen ? Visibility.Visible : Visibility.Collapsed;
             SearchBox.Visibility = IsPaneOpen ? Visibility.Visible : Visibility.Collapsed;
@@ -244,7 +244,7 @@ namespace ControlLibrary.Controls.Navigation.Control
             HeaderTextColumn.Width = IsPaneOpen
                 ? new GridLength(1, GridUnitType.Star)
                 : new GridLength(0);
-            PaneToggleButton.Width = IsPaneOpen ? 52 : double.NaN;
+            PaneToggleButton.Width = IsPaneOpen ? 44 : double.NaN;
             PaneToggleButton.Margin = IsPaneOpen ? new Thickness(0) : new Thickness(0, 0, 0, 6);
             PaneToggleButton.HorizontalAlignment = IsPaneOpen
                 ? HorizontalAlignment.Left
@@ -258,7 +258,7 @@ namespace ControlLibrary.Controls.Navigation.Control
             SettingsContentGrid.ColumnDefinitions[1].Width = IsPaneOpen
                 ? new GridLength(1, GridUnitType.Star)
                 : new GridLength(0);
-            SettingsButton.Padding = IsPaneOpen ? new Thickness(14, 12, 14, 12) : new Thickness(0);
+            SettingsButton.Padding = IsPaneOpen ? new Thickness(10, 9, 10, 9) : new Thickness(0);
             SettingsButton.HorizontalContentAlignment = IsPaneOpen
                 ? HorizontalAlignment.Stretch
                 : HorizontalAlignment.Center;
@@ -367,7 +367,7 @@ namespace ControlLibrary.Controls.Navigation.Control
             {
                 StackPanel childHost = new StackPanel
                 {
-                    Margin = new Thickness(14, 8, 0, 0)
+                    Margin = new Thickness(10, 6, 0, 0)
                 };
 
                 foreach (ControlInfoDataItem child in visibleChildren)
@@ -406,8 +406,8 @@ namespace ControlLibrary.Controls.Navigation.Control
             Button button = new Button
             {
                 Style = (Style)FindResource("NavButtonStyle"),
-                Margin = new Thickness(0, 0, 0, 6),
-                Padding = new Thickness(14, 12, 14, 12),
+                Margin = new Thickness(0, 0, 0, 4),
+                Padding = new Thickness(10, 9, 10, 9),
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 ToolTip = string.IsNullOrWhiteSpace(item.Description) ? null : GetLocalizedText(item.Description),
                 IsEnabled = item.IsEnable
@@ -424,14 +424,14 @@ namespace ControlLibrary.Controls.Navigation.Control
 
             StackPanel textStack = new StackPanel
             {
-                Margin = new Thickness(14, 0, 0, 0),
+                Margin = new Thickness(10, 0, 0, 0),
                 Orientation = Orientation.Vertical
             };
 
             TextBlock titleText = new TextBlock
             {
                 Text = GetLocalizedText(item.Title),
-                FontSize = 14,
+                FontSize = 13,
                 FontWeight = isSelected ? FontWeights.Bold : FontWeights.SemiBold
             };
             textStack.Children.Add(titleText);
@@ -464,15 +464,15 @@ namespace ControlLibrary.Controls.Navigation.Control
             Button button = new Button
             {
                 Style = (Style)FindResource("NavButtonStyle"),
-                Margin = new Thickness(0, 0, 0, 6),
+                Margin = new Thickness(0, 0, 0, 4),
                 IsEnabled = item.IsEnable
             };
             ApplyButtonSelectionVisual(button, isSelected);
-            button.Padding = IsPaneOpen ? new Thickness(14, 12, 14, 12) : new Thickness(0);
+            button.Padding = IsPaneOpen ? new Thickness(10, 9, 10, 9) : new Thickness(0);
             button.HorizontalContentAlignment = IsPaneOpen
                 ? HorizontalAlignment.Stretch
                 : HorizontalAlignment.Center;
-            button.MinHeight = IsPaneOpen ? 0 : 52;
+            button.MinHeight = IsPaneOpen ? 0 : 44;
             button.ToolTip = IsPaneOpen
                 ? (string.IsNullOrWhiteSpace(item.Description) ? null : GetLocalizedText(item.Description))
                 : GetLocalizedText(item.Title);
@@ -491,7 +491,7 @@ namespace ControlLibrary.Controls.Navigation.Control
             }
 
             FrameworkElement iconElement = CreateNavigationItemIcon(item);
-            iconElement.Margin = isChild && IsPaneOpen ? new Thickness(12, 0, 0, 0) : new Thickness(0);
+            iconElement.Margin = isChild && IsPaneOpen ? new Thickness(8, 0, 0, 0) : new Thickness(0);
             Grid.SetColumn(iconElement, 0);
             contentGrid.Children.Add(iconElement);
 
@@ -499,14 +499,14 @@ namespace ControlLibrary.Controls.Navigation.Control
             {
                 StackPanel textStack = new StackPanel
                 {
-                    Margin = new Thickness(14, 0, 0, 0),
+                    Margin = new Thickness(10, 0, 0, 0),
                     Orientation = Orientation.Vertical
                 };
 
                 TextBlock titleText = new TextBlock
                 {
                     Text = GetLocalizedText(item.Title),
-                    FontSize = isChild ? 14 : 15,
+                    FontSize = isChild ? 13 : 14,
                     FontWeight = isSelected ? FontWeights.Bold : FontWeights.SemiBold
                 };
                 textStack.Children.Add(titleText);
@@ -530,7 +530,7 @@ namespace ControlLibrary.Controls.Navigation.Control
             {
                 Border chevronContainer = new Border
                 {
-                    Margin = new Thickness(12, 0, 0, 0),
+                    Margin = new Thickness(8, 0, 0, 0),
                     Padding = new Thickness(6),
                     VerticalAlignment = VerticalAlignment.Center,
                     CornerRadius = new CornerRadius(10),
@@ -562,6 +562,7 @@ namespace ControlLibrary.Controls.Navigation.Control
             string? iconKey = item.ImageIconPath;
             if (!string.IsNullOrWhiteSpace(iconKey))
             {
+                // IconFactory 统一分发：注册过 iconfont 的渲染为字体图标，否则回退矢量图标。
                 return CreateThemedIcon(iconKey, NavIconBrushKey, 18);
             }
 

@@ -49,6 +49,17 @@ public sealed class TestViewModel : ViewModelBase, IDisposable
         ("新直充_总线负载端电压", "主正回路", 0.0821, "<= 50"),
     ];
 
+    /// <summary>方案未配置业务步骤时的兜底分组，与 DefaultSteps 的分组保持一致。</summary>
+    private static readonly string[] DefaultStepGroups = ["上电检测", "充电回路", "主正回路"];
+
+    /// <summary>按方案业务步骤分组生成演示测试项的模板：名称后缀、参考值与判断条件。</summary>
+    private static readonly (string Suffix, double Value, string Condition)[] GroupDemoSteps =
+    [
+        ("总线负载端电压", 4.3068, "<= 50"),
+        ("直流充电唤醒电压", 0.36812, "<= 50"),
+        ("BoostIntToIU", -0.063388, "<= 50"),
+    ];
+
     #endregion
 
     #region 字段
@@ -76,6 +87,13 @@ public sealed class TestViewModel : ViewModelBase, IDisposable
 
     /// <summary>删除当前测试项目命令（仅运行中可用）。</summary>
     private readonly RelayCommand _removeCurrentItemCommand;
+
+    /// <summary>单步执行命令（非连续运行时可用，每点击完成一步）。</summary>
+    private readonly RelayCommand _stepCommand;
+
+    /// <summary>方案名到业务步骤分组的映射，来自方案管理配置；未配置的方案回退默认演示步骤。</summary>
+    private IReadOnlyDictionary<string, IReadOnlyList<string>> _schemeStepGroups =
+        new Dictionary<string, IReadOnlyList<string>>();
 
     /// <summary>每工位独立的测试步骤集合，驱动面板数据表与底部步骤信息表。</summary>
     private readonly ObservableCollection<StationTestStepModel> _steps = new();
@@ -126,6 +144,7 @@ public sealed class TestViewModel : ViewModelBase, IDisposable
         _pauseCommand = new RelayCommand(_ => TogglePause(), _ => _model.Status is "RUNNING" or "PAUSED");
         _stopCommand = new RelayCommand(_ => Stop(), _ => _model.Status is "RUNNING" or "PAUSED");
         _removeCurrentItemCommand = new RelayCommand(_ => RemoveCurrentItem(), _ => _model.Status == "RUNNING");
+        _stepCommand = new RelayCommand(_ => StepOnce(), _ => _model.Status != "RUNNING");
 
         ResetSteps();
     }
@@ -151,6 +170,9 @@ public sealed class TestViewModel : ViewModelBase, IDisposable
 
     /// <summary>删除当前测试项目命令，仅测试运行中可用。</summary>
     public ICommand RemoveCurrentItemCommand => _removeCurrentItemCommand;
+
+    /// <summary>单步执行命令：每点击完成当前一步并挂起，全部完成后结算本轮。</summary>
+    public ICommand StepCommand => _stepCommand;
 
     /// <summary>每工位独立的测试步骤集合。</summary>
     public ObservableCollection<StationTestStepModel> Steps => _steps;
@@ -200,10 +222,38 @@ public sealed class TestViewModel : ViewModelBase, IDisposable
                 ? step.ReferenceValue.ToString("0.######")
                 : (step.ReferenceValue * 1.2).ToString("0.######");
             step.Status = pass ? "PASS" : "FAIL";
-            step.ElapsedMs = 230 + (i % 7) * 18 * 1000;
+            step.ElapsedS = 230 + (i % 7) * 18 * 1000;
         }
 
         RefreshProgressState();
+    }
+
+    /// <summary>
+    /// 注入方案目录：可选方案列表与各方案的业务步骤分组，并按当前方案重建步骤集合。
+    /// 由工位预览在创建卡片时调用；DI 直接解析的本实例使用默认演示步骤。
+    /// </summary>
+    /// <param name="schemeOptions">可选方案名称列表。</param>
+    /// <param name="schemeStepGroups">方案名到业务步骤分组的映射。</param>
+    public void ConfigureSchemes(
+        IReadOnlyList<string> schemeOptions,
+        IReadOnlyDictionary<string, IReadOnlyList<string>> schemeStepGroups)
+    {
+        _schemeStepGroups = schemeStepGroups ?? new Dictionary<string, IReadOnlyList<string>>();
+        _model.SchemeOptions = schemeOptions ?? [];
+
+        if (_model.SchemeOptions.Any(option => option == _model.Scheme))
+        {
+            ResetSteps();
+            return;
+        }
+
+        // 当前方案不在目录中（含目录为空）：保持现有演示步骤，仅在目录非空时切到第一个方案。
+        if (_model.SchemeOptions.Any())
+        {
+            _model.Scheme = _model.SchemeOptions.First();
+        }
+
+        ResetSteps();
     }
 
     #endregion
@@ -218,10 +268,34 @@ public sealed class TestViewModel : ViewModelBase, IDisposable
             _startCommand.RaiseCanExecuteChanged();
             _pauseCommand.RaiseCanExecuteChanged();
             _stopCommand.RaiseCanExecuteChanged();
+            _stepCommand.RaiseCanExecuteChanged();
+        }
+        else if (e.PropertyName == nameof(TestPresentationModel.Scheme))
+        {
+            OnSchemeChanged();
         }
     }
 
-    /// <summary>开始一轮测试：重置进度、步骤与耗时，状态置为运行中。</summary>
+    /// <summary>方案切换联动：中止进行中的演示轮次，按新方案的业务步骤分组重建步骤并回到就绪。</summary>
+    private void OnSchemeChanged()
+    {
+        if (_model.Status is "RUNNING" or "PAUSED")
+        {
+            _timer.Stop();
+            AddLog("方案切换，本轮测试中止，结果作废。");
+        }
+
+        _model.Status = "READY";
+        _model.ElapsedSeconds = 0;
+        _model.Progress = 0;
+        _model.CurrentItem = "—";
+        _currentStepIndex = 0;
+        _stepElapsedS = 0;
+        ResetSteps();
+        AddLog($"切换测试方案：{_model.Scheme}。");
+    }
+
+    /// <summary>开始一轮测试：初始化进度、步骤与耗时，状态置为运行中。</summary>
     private void Start()
     {
         if (_model.Status is "RUNNING" or "PAUSED")
@@ -229,17 +303,67 @@ public sealed class TestViewModel : ViewModelBase, IDisposable
             return;
         }
 
+        BeginRun();
+        _model.Status = "RUNNING";
+        _model.CurrentItem = $"第 1 项 · {_steps[0].Name}";
+        _timer.Start();
+    }
+
+    /// <summary>单步执行：未开始或上轮已结束时初始化新一轮，每点击完成当前一步并挂起等待。</summary>
+    private void StepOnce()
+    {
+        if (_steps.Count == 0 || _model.Status == "RUNNING")
+        {
+            return;
+        }
+
+        if (_model.Status != "PAUSED")
+        {
+            BeginRun();
+            _model.Status = "PAUSED";
+        }
+
+        AdvanceOneStep();
+    }
+
+    /// <summary>初始化一轮测试：重置步骤、进度与耗时并预定本轮判定结果（不启动计时器）。</summary>
+    private void BeginRun()
+    {
         ResetSteps();
         _model.ElapsedSeconds = 0;
         _runWillPass = _random.NextDouble() < PassProbability;
         _failStepIndex = _runWillPass ? -1 : _random.Next(_steps.Count);
         _currentStepIndex = 0;
         _stepElapsedS = 0;
-        _model.Status = "RUNNING";
-        _model.CurrentItem = $"第 1 项 · {_steps[0].Name}";
         _model.Progress = 0;
         AddLog($"开始测试：方案 {_model.Scheme}，条码 {_model.Barcode}。");
-        _timer.Start();
+    }
+
+    /// <summary>单步推进：完成当前一步并累计耗时；全部完成后结算本轮，否则保持单步挂起。</summary>
+    private void AdvanceOneStep()
+    {
+        if (_currentStepIndex >= _steps.Count)
+        {
+            FinishRun();
+            return;
+        }
+
+        StationTestStepModel step = _steps[_currentStepIndex];
+        _model.CurrentItem = $"第 {step.Index} 项 · {step.Name}";
+        _model.ElapsedSeconds += StepDurationS;
+        CompleteStep(step);
+        _currentStepIndex++;
+        _stepElapsedS = 0;
+        _model.Progress = Math.Round(_currentStepIndex * 100d / _steps.Count);
+
+        if (_currentStepIndex >= _steps.Count)
+        {
+            FinishRun();
+        }
+        else
+        {
+            _model.Status = "PAUSED";
+        }
     }
 
     /// <summary>暂停 / 继续本轮测试。</summary>
@@ -293,7 +417,7 @@ public sealed class TestViewModel : ViewModelBase, IDisposable
         _stepElapsedS += deltaS;
         StationTestStepModel step = _steps[_currentStepIndex];
         step.Status = "执行中";
-        step.ElapsedMs = _stepElapsedS;
+        step.ElapsedS = _stepElapsedS;
         _model.Progress = Math.Round(_currentStepIndex * 100d / _steps.Count);
         RefreshProgressState();
         _model.CurrentItem = $"第 {step.Index} 项 · {step.Name}";
@@ -320,7 +444,7 @@ public sealed class TestViewModel : ViewModelBase, IDisposable
         bool pass = _currentStepIndex != _failStepIndex;
         step.Value = pass ? step.ReferenceValue.ToString("0.######") : (step.ReferenceValue * 1.2).ToString("0.######");
         step.Status = pass ? "PASS" : "FAIL";
-        step.ElapsedMs = StepDurationS;
+        step.ElapsedS = StepDurationS;
         AddLog($"第 {step.Index} 项 {step.Name} 判定 {step.Status}，耗时 {StepDurationS:0} s。");
 
         if (!pass)
@@ -352,26 +476,57 @@ public sealed class TestViewModel : ViewModelBase, IDisposable
         RefreshProgressState();
     }
 
-    /// <summary>按默认演示数据生成或重置每工位独立的步骤集合。</summary>
+    /// <summary>
+    /// 按当前方案生成或重置每工位独立的步骤集合：
+    /// 方案在目录中且配置了业务步骤时，每个业务步骤生成一个分组（组内为演示测试项）；
+    /// 否则回退默认演示步骤。
+    /// </summary>
     private void ResetSteps()
     {
         _steps.Clear();
-        for (int i = 0; i < DefaultSteps.Length; i++)
+        if (_schemeStepGroups.TryGetValue(_model.Scheme, out IReadOnlyList<string>? groups) && groups.Count > 0)
         {
-            (string name, string group, double value, string condition) = DefaultSteps[i];
-            _steps.Add(new StationTestStepModel
+            int index = 0;
+            foreach (string group in groups)
             {
-                Index = i + 1,
-                Name = name,
-                Group = group,
-                Type = "采集",
-                Content = $"采集 {name} + 校验 {condition}",
-                Condition = condition,
-                ReferenceValue = value,
-                Value = "—",
-                Status = "未执行",
-                ElapsedMs = 0
-            });
+                foreach ((string suffix, double value, string condition) in GroupDemoSteps)
+                {
+                    string name = $"{group}_{suffix}";
+                    _steps.Add(new StationTestStepModel
+                    {
+                        Index = ++index,
+                        Name = name,
+                        Group = group,
+                        Type = "采集",
+                        Content = $"采集 {name} + 校验 {condition}",
+                        Condition = condition,
+                        ReferenceValue = value,
+                        Value = "—",
+                        Status = "未执行",
+                        ElapsedS = 0
+                    });
+                }
+            }
+        }
+        else
+        {
+            for (int i = 0; i < DefaultSteps.Length; i++)
+            {
+                (string name, string group, double value, string condition) = DefaultSteps[i];
+                _steps.Add(new StationTestStepModel
+                {
+                    Index = i + 1,
+                    Name = name,
+                    Group = group,
+                    Type = "采集",
+                    Content = $"采集 {name} + 校验 {condition}",
+                    Condition = condition,
+                    ReferenceValue = value,
+                    Value = "—",
+                    Status = "未执行",
+                    ElapsedS = 0
+                });
+            }
         }
 
         RebuildGroups();

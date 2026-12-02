@@ -124,6 +124,112 @@
         </Setter>
     </Style>
 
+    <!--  筛选栏下划线式下拉框：透明背景、无边框、仅底边 1px 下划线，与 TimeRangePicker 风格一致。  -->
+    <Style x:Key="UnderlineComboBoxStyle" TargetType="ComboBox">
+        <Setter Property="Height" Value="30" />
+        <Setter Property="Padding" Value="2,0,0,3" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{DynamicResource AppContentTextBrush}" />
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource AppContentTextBrush}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="IsEditable" Value="False" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBox">
+                    <Grid SnapsToDevicePixels="True">
+                        <!--  底边下划线：悬停加深，展开 / 聚焦变主色  -->
+                        <Border
+                            x:Name="Underline"
+                            VerticalAlignment="Bottom"
+                            BorderBrush="{DynamicResource TabItemBorderBrush}"
+                            BorderThickness="0,0,0,1" />
+
+                        <Border
+                            x:Name="SelectionBoxHost"
+                            Margin="0,0,18,0"
+                            Padding="{TemplateBinding Padding}"
+                            IsHitTestVisible="False">
+                            <ContentPresenter
+                                x:Name="ContentSite"
+                                HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                Content="{TemplateBinding SelectionBoxItem}"
+                                ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"
+                                ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
+                                SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"
+                                TextElement.Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+
+                        <!--  右侧小箭头，点击整块区域展开  -->
+                        <ToggleButton
+                            x:Name="DropDownToggle"
+                            HorizontalAlignment="Stretch"
+                            Focusable="False"
+                            IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border Background="Transparent">
+                                        <Path
+                                            Width="8"
+                                            Height="5"
+                                            Margin="0,0,4,3"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Center"
+                                            Data="M 0 0 L 4 5 L 8 0 Z"
+                                            Fill="{DynamicResource AppMutedTextBrush}" />
+                                    </Border>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                        </ToggleButton>
+
+                        <!--  下拉弹层沿用主题卡片，与时间段面板一致  -->
+                        <Popup
+                            x:Name="PART_Popup"
+                            AllowsTransparency="True"
+                            Focusable="False"
+                            IsOpen="{TemplateBinding IsDropDownOpen}"
+                            Placement="Bottom"
+                            PopupAnimation="Fade">
+                            <Border
+                                MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
+                                MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                                Padding="0,4"
+                                Background="{DynamicResource TabCardBackgroundBrush}"
+                                BorderBrush="{DynamicResource AppCardBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8">
+                                <ScrollViewer Background="{DynamicResource TabCardBackgroundBrush}" CanContentScroll="True">
+                                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Underline" Property="BorderBrush" Value="{DynamicResource TabItemHoverBorderBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsDropDownOpen" Value="True">
+                            <Setter TargetName="Underline" Property="BorderBrush" Value="{DynamicResource PrimaryButtonBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                            <Setter TargetName="Underline" Property="BorderBrush" Value="{DynamicResource PrimaryButtonBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="SelectionBoxHost" Property="Opacity" Value="0.56" />
+                            <Setter TargetName="DropDownToggle" Property="Opacity" Value="0.56" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style
         x:Key="EditableInputComboBoxStyle"
         BasedOn="{StaticResource InputComboBoxStyle}"

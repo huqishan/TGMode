@@ -68,6 +68,11 @@ internal static class WpfAppComposition
         builder.RegisterType<StationProfileProvider>()
             .As<IStationProfileProvider>()
             .SingleInstance();
+
+        // 工位预览的方案来源：读取 Business 方案管理配置的方案及其业务步骤分组。
+        builder.RegisterType<SchemeCatalogProvider>()
+            .As<ISchemeCatalogProvider>()
+            .SingleInstance();
     }
 
     private static void RegisterViewsAndViewModels(ContainerBuilder builder)

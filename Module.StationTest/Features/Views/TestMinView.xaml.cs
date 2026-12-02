@@ -1,6 +1,8 @@
-﻿using System;
+﻿using Module.StationTest.Features.ViewModels;
+using System;
+using System.Windows;
 using System.Windows.Controls;
-using Module.StationTest.Features.ViewModels;
+using System.Windows.Input;
 
 namespace Module.StationTest.Features.Views;
 
@@ -22,5 +24,38 @@ public partial class TestMinView : UserControl
     public TestMinView(TestViewModel viewModel) : this()
     {
         DataContext = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+    }
+    /// <summary>双击条码区：弹出条码输入框，确定后写回当前工位。</summary>
+    private void BarcodeText_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (e.ClickCount != 2 || (sender as FrameworkElement)?.DataContext is not TestViewModel station)
+        {
+            return;
+        }
+        station.Model.IsBarcodeCardVisible = true;
+    }
+
+    /// <summary>条码输入框回车：把输入写回当前工位条码并隐藏输入条码卡；Esc 直接隐藏不写回。</summary>
+    private void BarcodeInput_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (sender is not TextBox textBox || textBox.DataContext is not TestViewModel station)
+        {
+            return;
+        }
+
+        if (e.Key == Key.Enter)
+        {
+            station.Model.Barcode = textBox.Text.Trim();
+            station.Model.IsBarcodeCardVisible = false;
+            e.Handled = true;
+            textBox.Text = null;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            station.Model.IsBarcodeCardVisible = false;
+            e.Handled = true;
+            textBox.Text = null;
+        }
+
     }
 }

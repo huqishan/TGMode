@@ -1,0 +1,219 @@
+{
+  "id": "5257504",
+  "name": "no name",
+  "font_family": "iconfont",
+  "css_prefix_text": "icon-",
+  "description": "",
+  "glyphs": [
+    {
+      "icon_id": "28901610",
+      "name": "API管理",
+      "font_class": "APIguanli",
+      "unicode": "e635",
+      "unicode_decimal": 58933
+    },
+    {
+      "icon_id": "43203881",
+      "name": "Lua",
+      "font_class": "Pyw",
+      "unicode": "e601",
+      "unicode_decimal": 58881
+    },
+    {
+      "icon_id": "11439987",
+      "name": "evaluation-筛选",
+      "font_class": "evaluation-shaixuan",
+      "unicode": "e63b",
+      "unicode_decimal": 58939
+    },
+    {
+      "icon_id": "37778369",
+      "name": "Lua函数-copy-copy",
+      "font_class": "Luahanshu-copy",
+      "unicode": "e600",
+      "unicode_decimal": 58880
+    },
+    {
+      "icon_id": "24057123",
+      "name": "接口配置",
+      "font_class": "jiekoupeizhi",
+      "unicode": "e645",
+      "unicode_decimal": 58949
+    },
+    {
+      "icon_id": "42074161",
+      "name": "总览",
+      "font_class": "s1",
+      "unicode": "ea93",
+      "unicode_decimal": 60051
+    },
+    {
+      "icon_id": "48303691",
+      "name": "测试记录",
+      "font_class": "ceshijilu",
+      "unicode": "e92c",
+      "unicode_decimal": 59692
+    },
+    {
+      "icon_id": "10571342",
+      "name": "sharpicons_pc-towers",
+      "font_class": "sharpicons_pc-towers",
+      "unicode": "e7f0",
+      "unicode_decimal": 59376
+    },
+    {
+      "icon_id": "44918498",
+      "name": "第一页 1",
+      "font_class": "a-diyiye1",
+      "unicode": "e648",
+      "unicode_decimal": 58952
+    },
+    {
+      "icon_id": "44918499",
+      "name": "第一页 2",
+      "font_class": "a-diyiye2",
+      "unicode": "e649",
+      "unicode_decimal": 58953
+    },
+    {
+      "icon_id": "44918500",
+      "name": "第一页 3",
+      "font_class": "a-diyiye3",
+      "unicode": "e64b",
+      "unicode_decimal": 58955
+    },
+    {
+      "icon_id": "436021",
+      "name": "账号管理",
+      "font_class": "zhanghaoguanli",
+      "unicode": "e80a",
+      "unicode_decimal": 59402
+    },
+    {
+      "icon_id": "2523528",
+      "name": "符号-数据源配置",
+      "font_class": "shujuyuanpeizhi",
+      "unicode": "e6e3",
+      "unicode_decimal": 59107
+    },
+    {
+      "icon_id": "4506836",
+      "name": "设备管理",
+      "font_class": "shebeiguanli",
+      "unicode": "ebb7",
+      "unicode_decimal": 60343
+    },
+    {
+      "icon_id": "5978794",
+      "name": "organization-structure",
+      "font_class": "zuzhijiegou",
+      "unicode": "e61f",
+      "unicode_decimal": 58911
+    },
+    {
+      "icon_id": "6263286",
+      "name": "用户管理",
+      "font_class": "yonghuguanli",
+      "unicode": "e659",
+      "unicode_decimal": 58969
+    },
+    {
+      "icon_id": "9004942",
+      "name": "message",
+      "font_class": "message",
+      "unicode": "e627",
+      "unicode_decimal": 58919
+    },
+    {
+      "icon_id": "9564483",
+      "name": "home",
+      "font_class": "home",
+      "unicode": "e60f",
+      "unicode_decimal": 58895
+    },
+    {
+      "icon_id": "11811090",
+      "name": "测试数据表",
+      "font_class": "ceshishujubiao",
+      "unicode": "e65e",
+      "unicode_decimal": 58974
+    },
+    {
+      "icon_id": "13636327",
+      "name": "Throughput",
+      "font_class": "Throughput",
+      "unicode": "e64a",
+      "unicode_decimal": 58954
+    },
+    {
+      "icon_id": "14655493",
+      "name": "方案配置",
+      "font_class": "fanganpeizhi",
+      "unicode": "e774",
+      "unicode_decimal": 59252
+    },
+    {
+      "icon_id": "22899518",
+      "name": "设置",
+      "font_class": "shezhi",
+      "unicode": "e656",
+      "unicode_decimal": 58966
+    },
+    {
+      "icon_id": "23466905",
+      "name": "数据管理",
+      "font_class": "shujuguanli",
+      "unicode": "e67f",
+      "unicode_decimal": 59007
+    },
+    {
+      "icon_id": "26811220",
+      "name": "MES",
+      "font_class": "MES",
+      "unicode": "e60b",
+      "unicode_decimal": 58891
+    },
+    {
+      "icon_id": "27386262",
+      "name": "业务管理",
+      "font_class": "yewuguanli",
+      "unicode": "e610",
+      "unicode_decimal": 58896
+    },
+    {
+      "icon_id": "31269559",
+      "name": "工位信息",
+      "font_class": "gongweixinxi",
+      "unicode": "e7b8",
+      "unicode_decimal": 59320
+    },
+    {
+      "icon_id": "33847269",
+      "name": "业务配置 ",
+      "font_class": "yewupeizhi",
+      "unicode": "e74a",
+      "unicode_decimal": 59210
+    },
+    {
+      "icon_id": "36270596",
+      "name": "3交互数据分析",
+      "font_class": "a-3jiaohushujufenxi",
+      "unicode": "e632",
+      "unicode_decimal": 58930
+    },
+    {
+      "icon_id": "40893464",
+      "name": "三方协议",
+      "font_class": "sanfangxieyi",
+      "unicode": "e619",
+      "unicode_decimal": 58905
+    },
+    {
+      "icon_id": "45428365",
+      "name": "权限配置",
+      "font_class": "quanxianpeizhi",
+      "unicode": "e6a4",
+      "unicode_decimal": 59044
+    }
+  ]
+}

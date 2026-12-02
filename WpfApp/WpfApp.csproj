@@ -24,6 +24,9 @@
 
   <ItemGroup>
     <Folder Include="Resources\Language\" />
+    <Resource Include="Resources\Ico\iconfont.ttf" />
+    <Content Include="Resources\Ico\iconfont.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Resources\Ico\iconfont.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

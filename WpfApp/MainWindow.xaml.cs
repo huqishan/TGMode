@@ -91,7 +91,7 @@ namespace WpfApp
             NavigationBar.SelectionChanged += NavigationBar_SelectionChanged;
 
             // 按图标特征定位主页导航项并默认打开。
-            ControlInfoDataItem? homeItem = _navigationInfo.FirstOrDefault(item => string.Equals(item.ImageIconPath, IconFactory.House, StringComparison.Ordinal));
+            ControlInfoDataItem? homeItem = _navigationInfo.FirstOrDefault(item => string.Equals(item.ImageIconPath, IconFactory.Home, StringComparison.Ordinal));
             if (homeItem is not null)
             {
                 NavigationBar.SelectItem(homeItem);
